@@ -1,0 +1,903 @@
+// Pettagam: Phase 1 database schema (see PHASE1_PLAN.md §5).
+//
+// Conventions
+// - Every business table has companyId. Server code reaches the database through
+//   getDb() (src/server/tenant.ts), which adds companyId to every query.
+// - Money: Decimal(14,2). Quantity: Decimal(12,3). GST rate: Decimal(5,2).
+// - Business dates (invoice date, due date, cheque date …) are @db.Date and mean
+//   a calendar day in India. Timestamps (createdAt …) are UTC.
+// - Nothing financial is ever hard-deleted: masters use deletedAt, documents are
+//   cancelled with a reason.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql" // MariaDB uses the mysql provider; the URL lives in prisma.config.ts
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  OWNER
+  SALES
+  ACCOUNTS
+  SUPERVISOR
+}
+
+enum Language {
+  EN
+  TA
+}
+
+/// GST unit codes (UQC): pcs, kg, metre, dozen, bag, roll
+enum Unit {
+  PCS
+  KGS
+  MTR
+  DOZ
+  BAG
+  ROL
+}
+
+/// Numbering series
+enum DocType {
+  QUOTATION
+  ORDER
+  INVOICE
+  RECEIPT
+}
+
+enum EnquirySource {
+  WHATSAPP
+  PHONE
+  WALK_IN
+  INDIAMART
+  REFERENCE
+  OTHER
+}
+
+enum EnquiryStatus {
+  NEW
+  QUOTED
+  WON
+  LOST
+}
+
+enum LostReason {
+  PRICE_HIGH
+  BOUGHT_ELSEWHERE
+  NO_REPLY
+  DELIVERY_TIME
+  QUALITY
+  OTHER
+}
+
+/// "Expired" is not stored: it is SENT + validity date passed, worked out when reading.
+enum QuotationStatus {
+  DRAFT
+  SENT
+  WON
+  LOST
+}
+
+enum FollowUpStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum OrderStatus {
+  CONFIRMED
+  IN_PROGRESS
+  READY
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+/// OPENING_BALANCE = an old bill from before the app (no items, no GST)
+enum InvoiceKind {
+  TAX_INVOICE
+  OPENING_BALANCE
+}
+
+/// Unpaid / Part paid / Paid / Overdue come from balanceDue and dueDate.
+enum InvoiceStatus {
+  ISSUED
+  CANCELLED
+}
+
+/// INTRA_STATE = CGST + SGST, INTER_STATE = IGST
+enum TaxType {
+  INTRA_STATE
+  INTER_STATE
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+/// PENDING = cheque received but not cleared yet
+enum PaymentStatus {
+  CLEARED
+  PENDING
+  BOUNCED
+  CANCELLED
+}
+
+enum ChequeStatus {
+  RECEIVED
+  DEPOSITED
+  CLEARED
+  BOUNCED
+}
+
+enum PublicLinkType {
+  QUOTATION
+  INVOICE
+  STATEMENT
+}
+
+enum TemplateKey {
+  QUOTATION_SEND
+  INVOICE_SEND
+  PAYMENT_REMINDER
+  DAILY_SUMMARY
+}
+
+enum ImportType {
+  CUSTOMERS
+  ITEMS
+}
+
+// ─────────────────── Company, users, security ───────────────────
+
+model Company {
+  id                String    @id @default(cuid())
+  name              String
+  address           String?   @db.Text
+  city              String?
+  pincode           String?   @db.VarChar(6)
+  stateCode         String    @default("33") @db.Char(2) // Tamil Nadu
+  gstin             String?   @db.Char(15)
+  phone             String?   @db.VarChar(13) // +91XXXXXXXXXX
+  email             String?
+  // bank + UPI: printed on documents, used for UPI links and QR
+  bankName          String?
+  bankAccountName   String?
+  bankAccountNumber String?   @db.VarChar(20)
+  bankIfsc          String?   @db.Char(11)
+  bankBranch        String?
+  upiId             String?   @db.VarChar(100)
+  upiPayeeName      String?
+  upiLinks          Boolean   @default(false) // the UPI ID accepts payment links: buyers get a "Pay by UPI" button
+  // document settings
+  quotationPrefix   String    @default("QT") @db.VarChar(5)
+  orderPrefix       String    @default("SO") @db.VarChar(5)
+  invoicePrefix     String    @default("INV") @db.VarChar(5)
+  receiptPrefix     String    @default("RCT") @db.VarChar(5)
+  defaultCreditDays Int       @default(30)
+  quoteValidityDays Int       @default(15)
+  followUpDays      String    @default("2,5") @db.VarChar(30) // auto follow-ups after a quote is sent
+  docLanguage       Language  @default(EN) // default PDF / message language
+  roundOffTotals    Boolean   @default(true)
+  quotationTerms    String?   @db.Text
+  invoiceTerms      String?   @db.Text
+  setupHiddenAt     DateTime? // owner closed the first-login checklist
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  logo               CompanyLogo?
+  users              User[]
+  sequences          DocumentSequence[]
+  activityLogs       ActivityLog[]
+  customers          Customer[]
+  customerTags       CustomerTag[]
+  items              Item[]
+  customerItemRates  CustomerItemRate[]
+  importBatches      ImportBatch[]
+  enquiries          Enquiry[]
+  followUps          FollowUp[]
+  quotations         Quotation[]
+  quotationVersions  QuotationVersion[]
+  quotationItems     QuotationItem[]
+  orders             Order[]
+  orderItems         OrderItem[]
+  invoices           Invoice[]
+  invoiceItems       InvoiceItem[]
+  payments           Payment[]
+  paymentAllocations PaymentAllocation[]
+  cheques            Cheque[]
+  publicLinks        PublicLink[]
+  messageTemplates   MessageTemplate[]
+}
+
+/// Kept apart from Company so normal company reads never load the image.
+/// Stored in the database so the nightly dump backs it up.
+model CompanyLogo {
+  companyId String   @id
+  data      Bytes    @db.MediumBlob
+  mimeType  String   @db.VarChar(30)
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  companyId          String
+  name               String
+  phone              String?   @unique @db.VarChar(13) // log in with mobile …
+  email              String?   @unique // … or email
+  passwordHash       String
+  role               Role
+  language           Language  @default(EN)
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true) // temporary password from the owner
+  sessionVersion     Int       @default(1) // +1 = logged out everywhere
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  activityLogs       ActivityLog[]
+  customersCreated   Customer[]         @relation("CustomerCreatedBy")
+  importBatches      ImportBatch[]
+  enquiriesAssigned  Enquiry[]          @relation("EnquiryAssignedTo")
+  enquiriesCreated   Enquiry[]          @relation("EnquiryCreatedBy")
+  followUpsAssigned  FollowUp[]         @relation("FollowUpAssignedTo")
+  followUpsCreated   FollowUp[]         @relation("FollowUpCreatedBy")
+  quotationsCreated  Quotation[]
+  versionsCreated    QuotationVersion[]
+  ordersCreated      Order[]
+  invoicesCreated    Invoice[]
+  paymentsCreated    Payment[]
+  publicLinksCreated PublicLink[]
+
+  @@index([companyId])
+}
+
+/// Login rate limit. The only table without companyId: it happens before login.
+model LoginAttempt {
+  id         String   @id @default(cuid())
+  identifier String // normalised phone / email
+  ip         String?  @db.VarChar(45)
+  success    Boolean
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, createdAt])
+  @@index([ip, createdAt])
+}
+
+/// Number counters: one row per document type per financial year.
+model DocumentSequence {
+  id            String  @id @default(cuid())
+  companyId     String
+  docType       DocType
+  financialYear String  @db.Char(4) // "2627" = Apr 2026 – Mar 2027
+  nextNumber    Int     @default(1) // the owner can change it (e.g. continue from Tally)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, docType, financialYear])
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  companyId   String
+  userId      String?
+  entityType  String   @db.VarChar(30) // "customer", "quotation", "payment" …
+  entityId    String // any table, so not a foreign key
+  entityLabel String? // "QT-2627-0004" or a customer name, for the global list
+  action      String   @db.VarChar(30) // create | update | delete | status | whatsapp | login …
+  changes     Json? // { field: [old, new] }
+  meta        Json? // extra detail, e.g. WhatsApp: { to, template, text }
+  createdAt   DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@index([companyId, createdAt])
+  @@index([companyId, entityType, entityId])
+}
+
+// ─────────────────────── Customers & items ───────────────────────
+
+model Customer {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String // business name
+  contactPerson String?
+  phone         String?   @db.VarChar(13) // +91XXXXXXXXXX
+  whatsappPhone String?   @db.VarChar(13) // only if different from phone
+  email         String?
+  gstin         String?   @db.Char(15)
+  address       String?   @db.Text
+  city          String? // area / city
+  pincode       String?   @db.VarChar(6)
+  stateCode     String?   @db.Char(2) // filled from GSTIN; empty = same state as company
+  creditLimit   Decimal?  @db.Decimal(14, 2)
+  creditDays    Int? // empty = company default
+  notes         String?   @db.Text
+  importBatchId String? // for "undo this import"
+  createdById   String?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  importBatch ImportBatch? @relation(fields: [importBatchId], references: [id])
+  createdBy   User?        @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+
+  tags        CustomerTag[]
+  itemRates   CustomerItemRate[]
+  enquiries   Enquiry[]
+  followUps   FollowUp[]
+  quotations  Quotation[]
+  orders      Order[]
+  invoices    Invoice[]
+  payments    Payment[]
+  cheques     Cheque[]
+  publicLinks PublicLink[]
+
+  @@index([companyId, name])
+  @@index([companyId, phone]) // duplicate check; not unique on purpose (one owner can run two firms)
+  @@index([companyId, gstin])
+}
+
+model CustomerTag {
+  id         String @id @default(cuid())
+  companyId  String
+  customerId String
+  name       String @db.VarChar(40)
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, name])
+  @@index([companyId, name])
+}
+
+model Item {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String
+  hsnCode       String?   @db.VarChar(8) // HSN / SAC
+  unit          Unit      @default(PCS)
+  gstRate       Decimal   @db.Decimal(5, 2)
+  defaultRate   Decimal?  @db.Decimal(14, 2)
+  category      String?   @db.VarChar(60)
+  description   String?   @db.Text
+  importBatchId String?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  importBatch ImportBatch? @relation(fields: [importBatchId], references: [id])
+
+  customerRates  CustomerItemRate[]
+  quotationItems QuotationItem[]
+  orderItems     OrderItem[]
+  invoiceItems   InvoiceItem[]
+
+  @@index([companyId, name])
+}
+
+/// "Last rate given to this customer": one row per customer + item.
+model CustomerItemRate {
+  id            String        @id @default(cuid())
+  companyId     String
+  customerId    String
+  itemId        String
+  rate          Decimal       @db.Decimal(14, 2)
+  discountType  DiscountType?
+  discountValue Decimal?      @db.Decimal(14, 2)
+  sourceType    String        @db.VarChar(20) // "quotation" | "order" | "invoice"
+  sourceNumber  String        @db.VarChar(20)
+  sourceDate    DateTime      @db.Date
+  updatedAt     DateTime      @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+  item     Item     @relation(fields: [itemId], references: [id])
+
+  @@unique([customerId, itemId])
+  @@index([companyId])
+}
+
+/// One row per Excel import: counts, and "undo this import".
+model ImportBatch {
+  id          String     @id @default(cuid())
+  companyId   String
+  type        ImportType
+  fileName    String
+  totalRows   Int
+  createdRows Int        @default(0)
+  updatedRows Int        @default(0)
+  skippedRows Int        @default(0)
+  undoneAt    DateTime?
+  createdById String?
+  createdAt   DateTime   @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id])
+  createdBy User?   @relation(fields: [createdById], references: [id])
+
+  customers Customer[]
+  items     Item[]
+  invoices  Invoice[]
+
+  @@index([companyId, createdAt])
+}
+
+// ─────────────────── Enquiries, follow-ups, quotations ───────────────────
+
+model Enquiry {
+  id           String        @id @default(cuid())
+  companyId    String
+  name         String
+  phone        String?       @db.VarChar(13)
+  requirement  String?       @db.Text // "what they want"
+  source       EnquirySource
+  status       EnquiryStatus @default(NEW)
+  lostReason   LostReason?
+  lostNote     String?       @db.VarChar(500)
+  customerId   String? // set when matched or converted
+  assignedToId String?
+  createdById  String?
+  deletedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  company    Company   @relation(fields: [companyId], references: [id])
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  assignedTo User?     @relation("EnquiryAssignedTo", fields: [assignedToId], references: [id])
+  createdBy  User?     @relation("EnquiryCreatedBy", fields: [createdById], references: [id])
+
+  quotations Quotation[]
+  followUps  FollowUp[]
+
+  @@index([companyId, status, createdAt])
+  @@index([companyId, phone])
+}
+
+model FollowUp {
+  id           String         @id @default(cuid())
+  companyId    String
+  customerId   String? // customer or enquiry is always set
+  enquiryId    String?
+  quotationId  String?
+  invoiceId    String? // payment follow-ups (e.g. after a bounced cheque)
+  note         String         @db.VarChar(500)
+  dueDate      DateTime       @db.Date
+  status       FollowUpStatus @default(OPEN)
+  outcome      String?        @db.Text
+  doneAt       DateTime?
+  assignedToId String?
+  createdById  String?
+  isAuto       Boolean        @default(false) // made by the app (quote sent, cheque bounced)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  company    Company    @relation(fields: [companyId], references: [id])
+  customer   Customer?  @relation(fields: [customerId], references: [id])
+  enquiry    Enquiry?   @relation(fields: [enquiryId], references: [id])
+  quotation  Quotation? @relation(fields: [quotationId], references: [id])
+  invoice    Invoice?   @relation(fields: [invoiceId], references: [id])
+  assignedTo User?      @relation("FollowUpAssignedTo", fields: [assignedToId], references: [id])
+  createdBy  User?      @relation("FollowUpCreatedBy", fields: [createdById], references: [id])
+
+  @@index([companyId, status, dueDate])
+  @@index([companyId, assignedToId, status, dueDate])
+}
+
+/// One row per quote. The content (items, totals) lives in its versions.
+model Quotation {
+  id              String          @id @default(cuid())
+  companyId       String
+  number          String          @db.VarChar(20) // QT-2627-0001
+  customerId      String
+  enquiryId       String?
+  status          QuotationStatus @default(DRAFT)
+  currentRevision Int             @default(1)
+  quoteDate       DateTime        @db.Date // ┐ copied from the current version
+  validUntil      DateTime?       @db.Date // │ so lists need no join
+  grandTotal      Decimal         @db.Decimal(14, 2) // ┘
+  sentAt          DateTime?
+  closedAt        DateTime? // won / lost
+  lostReason      LostReason?
+  lostNote        String?         @db.VarChar(500)
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  enquiry   Enquiry? @relation(fields: [enquiryId], references: [id])
+  createdBy User?    @relation(fields: [createdById], references: [id])
+
+  versions  QuotationVersion[]
+  orders    Order[]
+  followUps FollowUp[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status, quoteDate])
+  @@index([companyId, customerId])
+}
+
+/// v1, v2, v3 … each keeps its own items, totals and PDF.
+model QuotationVersion {
+  id            String    @id @default(cuid())
+  companyId     String
+  quotationId   String
+  revision      Int
+  quoteDate     DateTime  @db.Date
+  validUntil    DateTime? @db.Date
+  language      Language
+  notes         String?   @db.Text
+  terms         String?   @db.Text
+  sentAt        DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  // ── totals block (same on Order and Invoice) ──
+  taxType       TaxType
+  placeOfSupply String    @db.Char(2) // state code
+  subTotal      Decimal   @db.Decimal(14, 2) // qty × rate, before discount
+  discountTotal Decimal   @db.Decimal(14, 2)
+  taxableTotal  Decimal   @db.Decimal(14, 2)
+  cgstTotal     Decimal   @db.Decimal(14, 2)
+  sgstTotal     Decimal   @db.Decimal(14, 2)
+  igstTotal     Decimal   @db.Decimal(14, 2)
+  roundOff      Decimal   @db.Decimal(6, 2)
+  grandTotal    Decimal   @db.Decimal(14, 2)
+
+  company   Company   @relation(fields: [companyId], references: [id])
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id])
+
+  items       QuotationItem[]
+  publicLinks PublicLink[]
+
+  @@unique([quotationId, revision])
+  @@index([companyId])
+}
+
+model QuotationItem {
+  id             String        @id @default(cuid())
+  companyId      String
+  versionId      String
+  // ── line block (same on OrderItem and InvoiceItem) ──
+  itemId         String
+  sortOrder      Int
+  name           String // copied, so old documents never change
+  description    String?       @db.Text // colour, GSM, size split …
+  hsnCode        String?       @db.VarChar(8)
+  unit           Unit
+  qty            Decimal       @db.Decimal(12, 3)
+  rate           Decimal       @db.Decimal(14, 2)
+  discountType   DiscountType?
+  discountValue  Decimal?      @db.Decimal(14, 2)
+  discountAmount Decimal       @db.Decimal(14, 2)
+  taxableAmount  Decimal       @db.Decimal(14, 2)
+  gstRate        Decimal       @db.Decimal(5, 2)
+  cgstAmount     Decimal       @db.Decimal(14, 2)
+  sgstAmount     Decimal       @db.Decimal(14, 2)
+  igstAmount     Decimal       @db.Decimal(14, 2)
+  lineTotal      Decimal       @db.Decimal(14, 2)
+
+  company Company          @relation(fields: [companyId], references: [id])
+  version QuotationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  item    Item             @relation(fields: [itemId], references: [id])
+
+  @@index([versionId])
+  @@index([companyId, itemId])
+}
+
+// ─────────────────────────── Orders ───────────────────────────
+
+model Order {
+  id            String      @id @default(cuid())
+  companyId     String
+  number        String      @db.VarChar(20) // SO-2627-0001
+  customerId    String
+  quotationId   String? // at most one order that isn't cancelled (features/orders/with-quotation.ts)
+  orderDate     DateTime    @db.Date
+  deliveryDate  DateTime?   @db.Date
+  buyerPoNumber String?     @db.VarChar(40) // buyer's own PO / reference
+  status        OrderStatus @default(CONFIRMED)
+  notes         String?     @db.Text
+  cancelReason  String?     @db.VarChar(500)
+  ratesToCheck  Boolean     @default(false) // the Supervisor added lines without seeing rates
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  // ── totals block ──
+  taxType       TaxType
+  placeOfSupply String      @db.Char(2)
+  subTotal      Decimal     @db.Decimal(14, 2)
+  discountTotal Decimal     @db.Decimal(14, 2)
+  taxableTotal  Decimal     @db.Decimal(14, 2)
+  cgstTotal     Decimal     @db.Decimal(14, 2)
+  sgstTotal     Decimal     @db.Decimal(14, 2)
+  igstTotal     Decimal     @db.Decimal(14, 2)
+  roundOff      Decimal     @db.Decimal(6, 2)
+  grandTotal    Decimal     @db.Decimal(14, 2)
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  customer  Customer   @relation(fields: [customerId], references: [id])
+  quotation Quotation? @relation(fields: [quotationId], references: [id])
+  createdBy User?      @relation(fields: [createdById], references: [id])
+
+  items    OrderItem[]
+  invoices Invoice[]
+  advances Payment[] // "advance received" = receipts linked to this order
+
+  @@unique([companyId, number])
+  @@index([companyId, status, deliveryDate])
+  @@index([quotationId])
+  @@index([companyId, customerId])
+  @@index([companyId, orderDate])
+}
+
+model OrderItem {
+  id             String        @id @default(cuid())
+  companyId      String
+  orderId        String
+  // ── line block ──
+  itemId         String
+  sortOrder      Int
+  name           String
+  description    String?       @db.Text
+  hsnCode        String?       @db.VarChar(8)
+  unit           Unit
+  qty            Decimal       @db.Decimal(12, 3)
+  rate           Decimal       @db.Decimal(14, 2)
+  discountType   DiscountType?
+  discountValue  Decimal?      @db.Decimal(14, 2)
+  discountAmount Decimal       @db.Decimal(14, 2)
+  taxableAmount  Decimal       @db.Decimal(14, 2)
+  gstRate        Decimal       @db.Decimal(5, 2)
+  cgstAmount     Decimal       @db.Decimal(14, 2)
+  sgstAmount     Decimal       @db.Decimal(14, 2)
+  igstAmount     Decimal       @db.Decimal(14, 2)
+  lineTotal      Decimal       @db.Decimal(14, 2)
+  // ── partial invoicing ──
+  invoicedQty    Decimal       @default(0) @db.Decimal(12, 3)
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item         Item          @relation(fields: [itemId], references: [id])
+  invoiceItems InvoiceItem[]
+
+  @@index([orderId])
+  @@index([companyId, itemId])
+}
+
+// ───────────────────── Invoices, payments, cheques ─────────────────────
+
+model Invoice {
+  id              String        @id @default(cuid())
+  companyId       String
+  kind            InvoiceKind   @default(TAX_INVOICE)
+  number          String        @db.VarChar(20) // INV-2627-0001, or the old bill no. for an opening balance
+  ownNumber       String?       @db.VarChar(20) // = number for our own invoices, so each exists once; empty for old bills
+  customerId      String
+  orderId         String?
+  invoiceDate     DateTime      @db.Date
+  dueDate         DateTime      @db.Date // invoice date + customer's credit days
+  status          InvoiceStatus @default(ISSUED)
+  language        Language
+  // buyer details frozen on the invoice date (a GST invoice must not change later)
+  billToName      String
+  billToAddress   String?       @db.Text
+  billToGstin     String?       @db.Char(15)
+  billToStateCode String?       @db.Char(2)
+  shipToAddress   String?       @db.Text
+  buyerPoNumber   String?       @db.VarChar(40)
+  seller          Json? // our own details as they stood when it was given to the buyer (features/documents/document.ts)
+  givenAt         DateTime? // sent, printed or saved as PDF: from then on it can't be changed
+  notes           String?       @db.Text
+  terms           String?       @db.Text
+  amountPaid      Decimal       @default(0) @db.Decimal(14, 2) // ┐ updated with every payment change,
+  balanceDue      Decimal       @db.Decimal(14, 2) //               ┘ so lists and dashboard stay fast
+  cancelledAt     DateTime?
+  cancelReason    String?       @db.VarChar(500)
+  importBatchId   String? // an old bill from an Excel import, for "undo this import"
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  // ── totals block (taxType / placeOfSupply empty for an opening balance) ──
+  taxType         TaxType?
+  placeOfSupply   String?       @db.Char(2)
+  subTotal        Decimal       @db.Decimal(14, 2)
+  discountTotal   Decimal       @db.Decimal(14, 2)
+  taxableTotal    Decimal       @db.Decimal(14, 2)
+  cgstTotal       Decimal       @db.Decimal(14, 2)
+  sgstTotal       Decimal       @db.Decimal(14, 2)
+  igstTotal       Decimal       @db.Decimal(14, 2)
+  roundOff        Decimal       @db.Decimal(6, 2)
+  grandTotal      Decimal       @db.Decimal(14, 2)
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  order     Order?   @relation(fields: [orderId], references: [id])
+  createdBy User?    @relation(fields: [createdById], references: [id])
+
+  importBatch ImportBatch? @relation(fields: [importBatchId], references: [id])
+
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+  followUps   FollowUp[]
+  publicLinks PublicLink[]
+
+  @@unique([companyId, ownNumber])
+  @@index([companyId, kind, number])
+  @@index([companyId, customerId, status])
+  @@index([companyId, status, dueDate])
+  @@index([companyId, invoiceDate])
+}
+
+model InvoiceItem {
+  id             String        @id @default(cuid())
+  companyId      String
+  invoiceId      String
+  orderItemId    String? // which order line this bills
+  // ── line block ──
+  itemId         String
+  sortOrder      Int
+  name           String
+  description    String?       @db.Text
+  hsnCode        String?       @db.VarChar(8)
+  unit           Unit
+  qty            Decimal       @db.Decimal(12, 3)
+  rate           Decimal       @db.Decimal(14, 2)
+  discountType   DiscountType?
+  discountValue  Decimal?      @db.Decimal(14, 2)
+  discountAmount Decimal       @db.Decimal(14, 2)
+  taxableAmount  Decimal       @db.Decimal(14, 2)
+  gstRate        Decimal       @db.Decimal(5, 2)
+  cgstAmount     Decimal       @db.Decimal(14, 2)
+  sgstAmount     Decimal       @db.Decimal(14, 2)
+  igstAmount     Decimal       @db.Decimal(14, 2)
+  lineTotal      Decimal       @db.Decimal(14, 2)
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  invoice   Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+  item      Item       @relation(fields: [itemId], references: [id])
+
+  @@index([invoiceId])
+  @@index([companyId, itemId])
+}
+
+/// One receipt.
+model Payment {
+  id             String        @id @default(cuid())
+  companyId      String
+  number         String        @db.VarChar(20) // RCT-2627-0001
+  customerId     String
+  orderId        String? // advance against an order
+  paymentDate    DateTime      @db.Date
+  mode           PaymentMode
+  amount         Decimal       @db.Decimal(14, 2) // money actually received
+  tdsAmount      Decimal       @default(0) @db.Decimal(14, 2) // "Less TDS": settles the bill, not money received
+  discountAmount Decimal       @default(0) @db.Decimal(14, 2) // "Less discount": same
+  unallocated    Decimal       @default(0) @db.Decimal(14, 2) // advance left for future bills
+  status         PaymentStatus @default(CLEARED)
+  clearedOn      DateTime?     @db.Date // = paymentDate, or the day the cheque cleared
+  reference      String?       @db.VarChar(60) // UPI / bank reference no.
+  note           String?       @db.VarChar(500)
+  cancelledAt    DateTime?
+  cancelReason   String?       @db.VarChar(500)
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  order     Order?   @relation(fields: [orderId], references: [id])
+  createdBy User?    @relation(fields: [createdById], references: [id])
+
+  allocations PaymentAllocation[]
+  cheque      Cheque?
+
+  @@unique([companyId, number])
+  @@index([companyId, customerId])
+  @@index([companyId, status, clearedOn])
+  @@index([companyId, paymentDate])
+}
+
+/// Which bills a receipt settles, and how much of each.
+model PaymentAllocation {
+  id        String   @id @default(cuid())
+  companyId String
+  paymentId String
+  invoiceId String
+  amount    Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@unique([paymentId, invoiceId])
+  @@index([companyId, invoiceId])
+}
+
+model Cheque {
+  id           String       @id @default(cuid())
+  companyId    String
+  paymentId    String       @unique // the receipt this cheque belongs to
+  customerId   String
+  chequeNumber String       @db.VarChar(10)
+  bankName     String       @db.VarChar(100)
+  chequeDate   DateTime     @db.Date // date written on the cheque (future = PDC)
+  amount       Decimal      @db.Decimal(14, 2)
+  status       ChequeStatus @default(RECEIVED)
+  depositedOn  DateTime?    @db.Date
+  clearedOn    DateTime?    @db.Date
+  bouncedOn    DateTime?    @db.Date
+  bounceReason String?      @db.VarChar(200)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  payment  Payment  @relation(fields: [paymentId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([companyId, status, chequeDate])
+}
+
+// ─────────────────────── Sharing & messages ───────────────────────
+
+/// /p/<token>: no login needed.
+model PublicLink {
+  id                 String         @id @default(cuid())
+  companyId          String
+  token              String         @unique @db.VarChar(64) // a keyed hash, src/server/public-links.ts
+  type               PublicLinkType
+  quotationVersionId String?
+  invoiceId          String?
+  customerId         String? // STATEMENT = all dues of one customer
+  language           Language
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  viewCount          Int            @default(0)
+  lastViewedAt       DateTime?
+  createdById        String?
+  createdAt          DateTime       @default(now())
+
+  company          Company           @relation(fields: [companyId], references: [id])
+  quotationVersion QuotationVersion? @relation(fields: [quotationVersionId], references: [id])
+  invoice          Invoice?          @relation(fields: [invoiceId], references: [id])
+  customer         Customer?         @relation(fields: [customerId], references: [id])
+  createdBy        User?             @relation(fields: [createdById], references: [id])
+
+  @@index([companyId, type])
+}
+
+/// Editable WhatsApp texts, English + Tamil.
+model MessageTemplate {
+  id        String      @id @default(cuid())
+  companyId String
+  key       TemplateKey
+  language  Language
+  body      String      @db.Text // {customer_name} {amount} {due_date} {link} {upi_link} …
+  updatedAt DateTime    @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, key, language])
+}
