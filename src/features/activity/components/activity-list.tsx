@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Banknote,
   BellRing,
   CheckCheck,
   Circle,
@@ -53,6 +54,8 @@ const ICONS: Record<string, LucideIcon> = {
   given: CheckCheck,
   old_due: Plus,
   reminder: BellRing,
+  cheque: Banknote,
+  cheque_back: Undo2,
 };
 
 /** A line of a document is logged as "line:<item name>"; on an order quantity and rate stand apart. */
@@ -62,7 +65,7 @@ const LINE_RATE = "rate:";
 /** What a receipt pays on a bill: "bill:INV-2627-0004". */
 const BILL = "bill:";
 const MONEY = ["creditLimit", "defaultRate", "grandTotal", "amount", "amountPaid", "tdsAmount", "discountAmount"];
-const DATES = ["quoteDate", "validUntil", "orderDate", "deliveryDate", "paymentDate", "invoiceDate"];
+const DATES = ["quoteDate", "validUntil", "orderDate", "deliveryDate", "paymentDate", "invoiceDate", "chequeDate", "depositedOn", "clearedOn", "bouncedOn"];
 
 type SentenceKey = keyof typeof en.activity.sentences;
 type FieldKey = keyof typeof en.activity.fields;
@@ -132,6 +135,7 @@ export async function ActivityList({ rows }: { rows: ActivityRow[] }) {
     if (entityType === "order" && field === "status" && isKey(en.orders.states, text)) return t(`orders.states.${text}`);
     if (entityType === "payment" && field === "status" && isKey(en.payments.states, text)) return t(`payments.states.${text}`);
     if (entityType === "invoice" && field === "status" && isKey(en.invoices.kept, text)) return t(`invoices.kept.${text}`);
+    if (field === "cheque" && isKey(en.cheques.states, text)) return t(`cheques.states.${text}`);
     if (field === "mode" && isKey(en.payments.modes, text)) return t(`payments.modes.${text}`);
     if (field === "status" && isKey(en.enquiries.statuses, text)) return t(`enquiries.statuses.${text as StatusKey}`);
     if (field === "lostReason" && isKey(en.enquiries.lostReasons, text)) {
@@ -145,6 +149,13 @@ export async function ActivityList({ rows }: { rows: ActivityRow[] }) {
     const after = (name: string) => changes.find(([field]) => field === name)?.[2];
     const reason = after("lostReason") ? showValue("lostReason", after("lostReason")) : after("cancelReason");
     return [showValue("status", after("status"), entityType), ...(reason ? [showValue("cancelReason", reason)] : [])].join(": ");
+  };
+
+  /** Where a cheque stands now: "Bounced: Not enough money". */
+  const chequeState = (changes: ChangeList): string => {
+    const after = (name: string) => changes.find(([field]) => field === name)?.[2];
+    const reason = after("cheque") === "BOUNCED" ? after("bounceReason") : null;
+    return [showValue("cheque", after("cheque")), ...(reason ? [showValue("bounceReason", reason)] : [])].join(": ");
   };
 
   /** A follow-up says it in its own words: "Priya finished the follow-up with Meena Tex: No answer". */
@@ -165,11 +176,20 @@ export async function ActivityList({ rows }: { rows: ActivityRow[] }) {
           ? t(`activity.entities.${row.entityType as EntityKey}`)
           : row.entityType;
         const changes = readChanges(row.changes);
-        const status = row.action === "status" ? newStatus(changes, row.entityType) : "";
+        const status =
+          row.action === "status"
+            ? newStatus(changes, row.entityType)
+            : row.action === "cheque" || row.action === "cheque_back"
+              ? chequeState(changes)
+              : "";
         const outcome = showValue("outcome", changes.find(([field]) => field === "outcome")?.[2]);
         const values = { who, entity, label: row.entityLabel ?? "", action: row.action, status, outcome };
         const key =
-          row.action === "status" && row.entityType === "followUp" ? followUpSentence(changes) : row.action;
+          row.entityType === "followUp" && row.action === "status"
+            ? followUpSentence(changes)
+            : row.entityType === "summary" && row.action === "whatsapp"
+              ? "summarySent"
+              : row.action;
         const sentence = isKey(en.activity.sentences, key)
           ? t(`activity.sentences.${key as SentenceKey}`, values)
           : t("activity.sentences.other", values);

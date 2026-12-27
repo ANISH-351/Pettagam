@@ -2,16 +2,17 @@
 
 import { refresh } from "next/cache";
 import { getTranslations } from "next-intl/server";
-import { Prisma } from "@/generated/prisma/client";
 import type { Language } from "@/generated/prisma/enums";
 import { languageToLocale } from "@/i18n/config";
 import { readForm, type FormState } from "@/lib/forms";
 import { formatPhone } from "@/lib/phone";
 import { diffFields, logActivity } from "@/server/activity-log";
+import { appUrl } from "@/server/app-url";
 import { getActionContext, type AppContext } from "@/server/auth/current-user";
 import { generateTempPassword, hashPassword } from "@/server/auth/password";
 import { prisma } from "@/server/db";
 import { translatedFieldErrors } from "@/server/form-errors";
+import { isTaken } from "@/server/once";
 import { setLocaleCookie } from "@/server/locale";
 import { USER_FIELDS, userSchema, type UserInput } from "./schemas";
 
@@ -26,10 +27,6 @@ export type LoginShare = {
   url: string;
 };
 
-function loginUrl(): string {
-  return `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "")}/login`;
-}
-
 /** The login details, written in the language the person reads the app in. */
 async function loginShare(
   person: { name: string; phone: string | null; email: string | null; language: Language },
@@ -38,7 +35,7 @@ async function loginShare(
 ): Promise<LoginShare> {
   const t = await getTranslations({ locale: languageToLocale(person.language), namespace: "users" });
   const login = person.phone ? formatPhone(person.phone) : (person.email ?? "");
-  const url = loginUrl();
+  const url = `${appUrl()}/login`;
   return {
     name: person.name,
     login,
@@ -66,9 +63,6 @@ async function loginTakenErrors(data: UserInput, exceptUserId?: string): Promise
   }
   return errors;
 }
-
-const isUniqueClash = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
 /** Another owner who can still log in, besides `userId`? */
 async function hasOtherActiveOwner(ctx: AppContext, userId: string): Promise<boolean> {
@@ -114,7 +108,7 @@ export async function createUserAction(
       });
     });
   } catch (error) {
-    if (!isUniqueClash(error)) throw error;
+    if (!isTaken(error)) throw error;
     // Someone saved the same phone or email a moment ago.
     return errorState(te("formHasErrors"), { fieldErrors: await loginTakenErrors(data), values: raw });
   }
@@ -168,7 +162,7 @@ export async function updateUserAction(_previous: FormState, formData: FormData)
       });
     });
   } catch (error) {
-    if (!isUniqueClash(error)) throw error;
+    if (!isTaken(error)) throw error;
     return errorState(te("formHasErrors"), { fieldErrors: await loginTakenErrors(data, target.id), values: raw });
   }
 

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { CheckCheck, Loader2, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BottomPanel, PANEL_FORM, PanelBody, PanelFooter } from "@/components/shared/bottom-panel";
 import { FormBanner } from "@/components/shared/form-field";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { useUrlPanelFor } from "@/components/shared/use-url-panel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -117,7 +118,7 @@ function SendForm({
   const [language, setLanguage] = useState(firstLanguage);
   const [today, setToday] = useState(redate !== null);
   const { edited, setEdited } = useMessage();
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
 
   const lastDay = redate && (today || redate.must) ? redate.validUntil : validUntil;
   const original = fillTemplate("QUOTATION_SEND", texts[language], { ...values, link: links[language], valid_until: lastDay });
@@ -133,7 +134,7 @@ function SendForm({
     );
   };
   const mark = () =>
-    startTransition(async () => {
+    call(async () => {
       const result = await markSentAction({ id, revision, language, redate: today });
       if (result.status === "success") {
         toast.success(result.message);

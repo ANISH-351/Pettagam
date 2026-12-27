@@ -123,6 +123,26 @@ export async function nextFollowUp(
   });
 }
 
+// ── For Home: whatever the person sees on the Follow-ups screen ──
+
+const EVERYTHING = { q: "", person: "" };
+
+export async function todayAndOverdue(db: ScopedDb, viewer: Viewer, today: Date): Promise<Pick<FollowUpCounts, "today" | "overdue">> {
+  const count = (view: FollowUpView) => db.followUp.count({ where: { AND: [...matching(viewer, EVERYTHING), inView(view, today)] } });
+  const [today_, overdue] = await Promise.all([count("today"), count("overdue")]);
+  return { today: today_, overdue };
+}
+
+/** Overdue ones first, then today's. */
+export async function dueFollowUps(db: ScopedDb, viewer: Viewer, today: Date, take: number): Promise<FollowUpRow[]> {
+  return db.followUp.findMany({
+    where: { AND: [...matching(viewer, EVERYTHING), { OR: [inView("overdue", today), inView("today", today)] }] },
+    select: listSelect,
+    orderBy: ORDER.open,
+    take,
+  });
+}
+
 /** The number on the menu: the person's own follow-ups due today or overdue. */
 export async function dueCount(db: ScopedDb, viewer: Viewer, today: Date): Promise<number> {
   if (!can(viewer.role, "followUps.view")) return 0;

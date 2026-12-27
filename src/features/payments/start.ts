@@ -1,4 +1,5 @@
 import "server-only";
+import { NO_CHEQUE } from "@/features/cheques/schemas";
 import { getDocCustomer } from "@/features/documents/queries";
 import { toISODate, todayIST } from "@/lib/dates";
 import type { AppContext } from "@/server/auth/current-user";
@@ -8,7 +9,7 @@ import { billsOfCancelled, customerBills, type PaymentDetail } from "./queries";
 /** What the payment form starts from: nothing, a customer, an invoice, or a cancelled receipt. */
 export async function newStart(
   { db }: AppContext,
-  { customerId, invoiceId, again }: { customerId?: string; invoiceId?: string; again?: PaymentDetail | null },
+  { customerId, invoiceId, again, byCheque = false }: { customerId?: string; invoiceId?: string; again?: PaymentDetail | null; byCheque?: boolean },
 ): Promise<PaymentStart> {
   const today = todayIST();
   const wanted = again?.customerId ?? customerId;
@@ -20,7 +21,16 @@ export async function newStart(
   const amount = (value: PaymentDetail["amount"] | undefined) => (value && !value.isZero() ? value.toFixed(2) : "");
   return {
     // The bills are part of it: a form nobody typed in yet shows what is open now.
-    stamp: JSON.stringify([toISODate(today), customer?.id, invoiceId, again?.id, money?.bills.map((bill) => [bill.id, bill.left]), money?.held]),
+    stamp: JSON.stringify([
+      toISODate(today),
+      customer?.id,
+      invoiceId,
+      again?.id,
+      byCheque,
+      money?.bills.map((bill) => [bill.id, bill.left]),
+      money?.held,
+      money?.cheques,
+    ]),
     customer,
     money,
     first: invoiceId ?? null,
@@ -29,11 +39,18 @@ export async function newStart(
     values: {
       amount: amount(again?.amount),
       paymentDate: toISODate(again?.paymentDate ?? today),
-      mode: again?.mode ?? "",
+      mode: again?.mode ?? (byCheque ? "CHEQUE" : ""),
       reference: again?.reference ?? "",
       note: again?.note ?? "",
       tdsAmount: amount(again?.tdsAmount),
       discountAmount: amount(again?.discountAmount),
+      ...(again?.cheque
+        ? {
+            chequeNumber: again.cheque.chequeNumber,
+            bankName: again.cheque.bankName,
+            chequeDate: toISODate(again.cheque.chequeDate),
+          }
+        : NO_CHEQUE),
     },
   };
 }

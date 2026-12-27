@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { waitingCheques, type WaitingCheque } from "@/features/cheques/queries";
 import { getSeller } from "@/features/documents/seller";
 import type { Dec } from "@/lib/money";
 import { todayIST } from "@/lib/dates";
@@ -31,11 +32,13 @@ export type Statement = {
   /** What the reminder asked for: the overdue bills, or all. */
   ask: Dec;
   lastPayment: { date: Date; amount: Dec } | null;
+  /** Cheques of theirs that the bank hasn't paid yet, so that nobody pays twice. */
+  cheques: WaitingCheque[];
 };
 
 export async function getStatement(db: ScopedDb, customerId: string): Promise<Statement | null> {
   const today = todayIST();
-  const [customer, open, payments] = await Promise.all([
+  const [customer, open, payments, cheques] = await Promise.all([
     db.customer.findUnique({
       where: { id: customerId },
       select: { id: true, name: true, contactPerson: true, address: true, city: true, pincode: true, deletedAt: true },
@@ -46,6 +49,7 @@ export async function getStatement(db: ScopedDb, customerId: string): Promise<St
       orderBy: [{ invoiceDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     }),
     lastPayments(db, [customerId]),
+    waitingCheques(db, customerId),
   ]);
   if (!customer || customer.deletedAt) return null;
   const bills = open.filter(buyerHas);
@@ -59,6 +63,7 @@ export async function getStatement(db: ScopedDb, customerId: string): Promise<St
     overdue: sumOf(bills.filter((bill) => bill.dueDate < today)),
     ask: ask?.amount ?? total,
     lastPayment: payments.get(customerId) ?? null,
+    cheques,
   };
 }
 

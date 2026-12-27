@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Building2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,7 @@ import { FormBanner, FormField, describedBy } from "@/components/shared/form-fie
 import { PhoneInput } from "@/components/shared/phone-input";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFieldIds, useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,7 +62,7 @@ export function EnquiryForm({
   const fid = useFieldIds();
   // What the check on leaving the mobile field found, and the answer of the server it came after.
   const [typedSame, setTypedSame] = useState<{ after: unknown; same: SameNumber } | null>(null);
-  const [, startCheck] = useTransition();
+  const [, startCheck] = useServerCall({ quiet: true }); // the server checks it again on saving
   const notice = useRef<HTMLDivElement>(null);
 
   const values = (state.status === "error" && state.values ? state.values : saved) as EnquiryValues;

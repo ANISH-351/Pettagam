@@ -22,7 +22,7 @@ import {
 } from "../placeholders";
 import type { MessageTexts } from "../queries";
 
-/** One message in both languages, each with a live preview of what the customer gets. */
+/** One message in both languages, each with a live preview of what arrives. */
 export function MessageForm<K extends MessageKey>({
   messageKey,
   texts,
@@ -133,7 +133,7 @@ function TextField<K extends MessageKey>({
         )}
       </div>
       <div className="grid min-w-0 content-start gap-1.5">
-        <p className="text-sm font-medium">{t("preview")}</p>
+        <p className="text-sm font-medium">{t(messageKey === "DAILY_SUMMARY" ? "previewOwn" : "preview")}</p>
         <p lang={lang} className="rounded-xl rounded-tl-none bg-emerald-50 p-3 wrap-anywhere whitespace-pre-line text-emerald-950 ring-1 ring-emerald-600/20">
           {fillTemplate(messageKey, text, sample)}
         </p>

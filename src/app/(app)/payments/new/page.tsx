@@ -4,17 +4,19 @@ import { getTranslations } from "next-intl/server";
 import { NoAccess } from "@/components/shared/no-access";
 import { PageHeader } from "@/components/shared/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { knownBanks } from "@/features/cheques/queries";
+import { MAX_DAYS_AHEAD } from "@/features/cheques/steps";
 import { invoiceHref } from "@/features/invoices/list-url";
 import { orderHref } from "@/features/orders/list-url";
 import { PaymentForm } from "@/features/payments/components/payment-form";
 import { paymentHref, paymentsHref } from "@/features/payments/list-url";
 import { getPayment } from "@/features/payments/queries";
 import { newStart } from "@/features/payments/start";
-import { toISODate, todayIST } from "@/lib/dates";
+import { addDays, toISODate, todayIST } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { getAppContext } from "@/server/auth/current-user";
 
-/** Empty, for a customer (`?customer=…`), for an invoice (`?invoice=…`), or a cancelled receipt once more (`?again=…`). */
+/** Empty, for a customer (`?customer=…`, with `&by=cheque` for another cheque of theirs), for an invoice (`?invoice=…`), or a cancelled receipt once more (`?again=…`). */
 export default async function NewPaymentPage({ searchParams }: PageProps<"/payments/new">) {
   const ctx = await getAppContext();
   if (!can(ctx.user.role, "payments.manage")) return <NoAccess />;
@@ -35,7 +37,12 @@ export default async function NewPaymentPage({ searchParams }: PageProps<"/payme
   if (invoiceId && !invoice) notFound();
   if (invoice?.status === "CANCELLED") redirect(invoiceHref(invoice.id));
 
-  const start = await newStart(ctx, { customerId: invoice?.customerId ?? one("customer"), invoiceId: invoice?.id, again });
+  const byCheque = one("by") === "cheque";
+  const [start, banks] = await Promise.all([
+    newStart(ctx, { customerId: invoice?.customerId ?? one("customer"), invoiceId: invoice?.id, again, byCheque }),
+    knownBanks(db),
+  ]);
+  const today = todayIST();
   const back = again
     ? { href: paymentHref(again.id), label: again.number }
     : invoice
@@ -63,9 +70,11 @@ export default async function NewPaymentPage({ searchParams }: PageProps<"/payme
       {again && <p className="mb-5 rounded-xl bg-secondary p-4 text-sm text-secondary-foreground">{t("againNote", { number: again.number })}</p>}
       {/* The key: Next keeps this screen alive with whatever was typed; another start needs a form of its own. */}
       <PaymentForm
-        key={again?.id ?? invoice?.id ?? start.customer?.id ?? "new"}
+        key={`${again?.id ?? invoice?.id ?? start.customer?.id ?? "new"}${byCheque ? ":cheque" : ""}`}
         start={start}
-        today={toISODate(todayIST())}
+        today={toISODate(today)}
+        banks={banks}
+        lastChequeDate={toISODate(addDays(today, MAX_DAYS_AHEAD))}
         discountNeedsNote={!can(ctx.user.role, "payments.freeDiscount")}
       />
     </>

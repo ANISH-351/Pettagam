@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DateText, MoneyText } from "@/components/shared/text-formats";
+import { ChequeBadge } from "@/features/cheques/components/cheque-badge";
+import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { counts } from "../advance";
@@ -21,7 +23,7 @@ export async function PaymentList({
   view?: PaymentListView;
   ofCustomer?: boolean;
 }) {
-  const t = await getTranslations("payments");
+  const [t, tc] = await Promise.all([getTranslations("payments"), getTranslations("cheques")]);
 
   const customer = (row: PaymentRow) => (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
@@ -47,9 +49,16 @@ export async function PaymentList({
     }
     return row.order ? t("advanceForOrder", { number: row.order.number }) : t("advance");
   };
+  /** A cheque counts from this day on, not from the day we got it. */
+  const cleared = (row: PaymentRow) =>
+    row.cheque && row.clearedOn && row.clearedOn > row.paymentDate ? (
+      <span className="text-sm text-muted-foreground tabular-nums">{tc("clearedOn", { date: formatDate(row.clearedOn) })}</span>
+    ) : null;
   const badges = (row: PaymentRow, className?: string) => (
     <span className={cn("flex flex-wrap gap-1.5 empty:hidden", className)}>
-      {!counts(row) && <StatusBadge tone="grey">{t(`states.${row.status}`)}</StatusBadge>}
+      {row.cheque
+        ? row.status !== "CLEARED" && <ChequeBadge status={row.cheque.status} payment={row.status} />
+        : !counts(row) && <StatusBadge tone="grey">{t(`states.${row.status}`)}</StatusBadge>}
       {counts(row) && !row.discountAmount.isZero() && (
         <StatusBadge tone="amber">{t("discountBadge", { amount: formatMoney(row.discountAmount) })}</StatusBadge>
       )}
@@ -76,7 +85,10 @@ export async function PaymentList({
           cell: (row) => (
             <span className="grid">
               {t(`modes.${row.mode}`)}
-              {row.reference && <span className="max-w-40 truncate text-sm text-muted-foreground">{row.reference}</span>}
+              {(row.reference ?? row.cheque) && (
+                <span className="max-w-40 truncate text-sm text-muted-foreground tabular-nums">{row.reference ?? row.cheque?.chequeNumber}</span>
+              )}
+              {cleared(row)}
             </span>
           ),
         },
@@ -102,7 +114,10 @@ export async function PaymentList({
           <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
             {!ofCustomer && <span>{row.number}</span>}
             <DateText value={row.paymentDate} />
-            <span>{t(`modes.${row.mode}`)}</span>
+            <span className="tabular-nums">
+              {t(`modes.${row.mode}`)} {row.cheque?.chequeNumber}
+            </span>
+            {cleared(row)}
           </p>
           {bills(row) && <p className="text-sm wrap-anywhere text-muted-foreground">{bills(row)}</p>}
           {badges(row)}

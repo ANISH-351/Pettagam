@@ -21,7 +21,7 @@ export async function PublicStatement({
   seller: Seller;
 }) {
   const t = await getTranslations({ locale, namespace: "publicPage" });
-  const { customer, today, bills, total, overdue, ask, lastPayment } = statement;
+  const { customer, today, bills, total, overdue, ask, lastPayment, cheques } = statement;
   return (
     <PublicShell
       token={token}
@@ -58,7 +58,7 @@ export async function PublicStatement({
           )}
         </dl>
         {bills.length === 0 ? (
-          <p>{t("nothingOpen")}</p>
+          <p>{t(cheques.length > 0 ? "chequeWaiting" : "nothingOpen")}</p>
         ) : (
           <ul className="divide-y border-t" aria-label={t("statementTitle")}>
             {bills.map((bill) => {
@@ -82,6 +82,22 @@ export async function PublicStatement({
               );
             })}
           </ul>
+        )}
+        {cheques.length > 0 && (
+          <div className="grid gap-1.5 border-t pt-3">
+            <h2 className="font-medium">{t("chequesTitle")}</h2>
+            <ul className="grid gap-1 text-sm">
+              {cheques.map((cheque) => (
+                <li key={cheque.id} className="flex items-baseline justify-between gap-4 tabular-nums">
+                  <span className="min-w-0 wrap-anywhere text-muted-foreground">
+                    {t("chequeLine", { number: cheque.chequeNumber, bank: cheque.bankName, date: formatDate(cheque.chequeDate) })}
+                  </span>
+                  <MoneyText value={cheque.amount} className="shrink-0" />
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted-foreground">{t("chequesText")}</p>
+          </div>
         )}
         {lastPayment && (
           <p className="border-t pt-3 text-sm text-muted-foreground tabular-nums">

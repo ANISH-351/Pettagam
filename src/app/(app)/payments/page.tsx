@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PaymentList } from "@/features/payments/components/payment-list";
 import { newPaymentHref, PAYMENT_SHOWS, paymentsHref, readListView } from "@/features/payments/list-url";
 import { listPayments, PAYMENT_PAGE_SIZE } from "@/features/payments/queries";
+import { todayIST } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { getAppContext } from "@/server/auth/current-user";
@@ -23,7 +24,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const view = readListView(await searchParams);
   const { q, show, page } = view;
 
-  const { rows, total, received } = await listPayments(db, { q, show }, page);
+  const { rows, total, received, pending } = await listPayments(db, { q, show }, todayIST(), page);
   const pageCount = Math.max(1, Math.ceil(total / PAYMENT_PAGE_SIZE));
   if (rows.length === 0 && page > pageCount) redirect(paymentsHref({ ...view, page: pageCount }));
 
@@ -61,6 +62,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             {!received.isZero() && (
               <span className="font-medium text-foreground tabular-nums">{t("payments.sum", { amount: formatMoney(received) })}</span>
             )}
+            {!pending.isZero() && <span className="tabular-nums">{t("payments.pendingSum", { amount: formatMoney(pending) })}</span>}
           </p>
           {rows.length === 0 ? (
             <EmptyState icon={Wallet} title={q ? t("payments.emptySearch", { q }) : t("payments.emptyFiltered")} />

@@ -30,6 +30,8 @@ import { diffFields, logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext } from "@/server/auth/current-user";
 import { translatedErrors, translatedFieldErrors } from "@/server/form-errors";
 import { takeNextNumber } from "@/server/numbering";
+import { onceId, savedAlready } from "@/server/once";
+import type { ScopedTx } from "@/server/tenant";
 import { closeLinks } from "@/server/public-links";
 import { billTo } from "./document";
 import { billedStamp, orderItemOf } from "./from-order";
@@ -56,7 +58,7 @@ const errorState = <D,>(message: string, extra?: Partial<FormState<D>>): FormSta
 /** Something is no longer as the person saw it; the whole transaction is taken back. */
 class Refused extends Error {
   constructor(
-    readonly problem: "changedMeanwhile" | "billedMeanwhile" | "orderCancelled" | "hasDeduction",
+    readonly problem: "changedMeanwhile" | "billedMeanwhile" | "orderCancelled" | "hasDeduction" | "savedAlready",
     readonly fieldErrors?: Record<string, string>,
     /** The receipt with TDS or a discount. */
     readonly receipt?: string,
@@ -110,6 +112,11 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
   const { id, stamp, orderId, billed, customerId, lines: json } = readForm(formData, [
     "id", "stamp", "orderId", "billed", "customerId", "lines",
   ]);
+  const newId = id ? undefined : onceId(user, formData);
+  const savedBefore = (tx: Pick<ScopedTx, "invoice"> = db) =>
+    newId ? tx.invoice.findUnique({ where: { id: newId }, select: { id: true, number: true } }) : null;
+  const before = await savedBefore();
+  if (before) return savedAlready(before.number, { id: before.id });
   const raw = readForm(formData, [...INVOICE_FIELDS, ...NEW_CUSTOMER_FIELDS, "customerId"]);
   const target = id ? await getInvoice(db, id) : null;
   if (id && target?.kind !== "TAX_INVOICE") return errorState(t("problems.notFound"));
@@ -174,6 +181,7 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
   let done: { id: string; number: string; advance: string };
   try {
     done = await moneyTransaction(ctx, async (tx) => {
+      if (await savedBefore(tx)) throw new Refused("savedAlready"); // the same form, a moment earlier
       if (order) {
         await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${order.id} AND companyId = ${user.companyId} FOR UPDATE`;
         const now = await billableOrder(tx, order.id);
@@ -204,6 +212,7 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
         saved = await tx.invoice.create({
           data: {
             ...values,
+            id: newId,
             companyId: user.companyId,
             number,
             ownNumber: number,
@@ -233,7 +242,7 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
         grandTotal: totals.grandTotal,
       });
 
-      const before = target
+      const earlier = target
         ? {
             ...target,
             customer: target.customer.name,
@@ -242,9 +251,9 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
           }
         : null;
       const after = { ...data, customer: customer.name, grandTotal: totals.grandTotal, amountPaid: advance.toFixed(2) };
-      const changes: Changes = before
+      const changes: Changes = earlier
         ? {
-            ...diffFields(before, after, [
+            ...diffFields(earlier, after, [
               "customer", "invoiceDate", "dueDate", "buyerPoNumber", "shipToAddress", "notes", "terms", "grandTotal", "amountPaid",
             ]),
             ...texts,
@@ -271,6 +280,10 @@ export async function saveInvoiceAction(_previous: InvoiceFormState, formData: F
     });
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
+    if (error.problem === "savedAlready") {
+      const meanwhile = await savedBefore();
+      return savedAlready(meanwhile?.number ?? null, { id: meanwhile?.id });
+    }
     if (error.fieldErrors) {
       return errorState(te("formHasErrors"), { fieldErrors: await translatedErrors(error.fieldErrors), values: raw });
     }

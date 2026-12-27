@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Language } from "@/generated/prisma/enums";
+import { appUrl } from "./app-url";
 import { sessionSecret } from "./auth/session-seal";
 import { prisma } from "./db";
 import type { ScopedDb, ScopedTx } from "./tenant";
@@ -20,7 +21,7 @@ import type { ScopedDb, ScopedTx } from "./tenant";
 const STATEMENT_DAYS = 30;
 
 export function publicUrl(token: string): string {
-  return `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "")}/p/${token}`;
+  return `${appUrl()}/p/${token}`;
 }
 
 /** What a link is about. */

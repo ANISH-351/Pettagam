@@ -66,7 +66,7 @@ export const DEMO_FOLLOW_UPS: DemoFollowUp[] = [
   },
   {
     about: { customer: "Kongu School Uniforms" },
-    note: "Ask for the size list for the new school year",
+    note: "Ask for the size list for the next order",
     by: "demo-user-sales",
     dueIn: 5,
     notedDaysAgo: 2,
@@ -85,6 +85,6 @@ export const DEMO_FOLLOW_UPS: DemoFollowUp[] = [
     by: "demo-user-owner",
     dueIn: -2,
     notedDaysAgo: 10,
-    done: { daysAgo: 2, outcome: "Selling well. Wants 100 more after Pongal." },
+    done: { daysAgo: 2, outcome: "Selling well. Wants 100 more next month." },
   },
 ];

@@ -1,10 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
 import { Link2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { linkCustomerAction } from "../actions";
 
@@ -12,7 +12,7 @@ import { linkCustomerAction } from "../actions";
 export function UseCustomerButton({ enquiryId, customerId }: { enquiryId: string; customerId: string }) {
   const t = useTranslations("enquiries");
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       type="button"
@@ -20,7 +20,7 @@ export function UseCustomerButton({ enquiryId, customerId }: { enquiryId: string
       disabled={pending}
       aria-busy={pending}
       onClick={() =>
-        startTransition(async () => {
+        call(async () => {
           const result = await linkCustomerAction({ enquiryId, customerId });
           if (result.status !== "success") {
             toast.error(result.message);

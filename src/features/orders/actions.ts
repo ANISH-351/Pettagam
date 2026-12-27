@@ -33,6 +33,7 @@ import { diffFields, logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext, type AppContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
 import { takeNextNumber } from "@/server/numbering";
+import { isTaken, onceId, savedAlready } from "@/server/once";
 import type { ScopedTx } from "@/server/tenant";
 import { putInRates } from "./hidden-rates";
 import { billedProblems, savedLines } from "./kept-lines";
@@ -90,6 +91,13 @@ export async function saveOrderAction(_previous: OrderFormState, formData: FormD
 
   // What is being saved
   const { id, stamp, customerId, lines: json } = readForm(formData, ["id", "stamp", "customerId", "lines"]);
+  const newId = id ? undefined : onceId(user, formData);
+  const savedBefore = async () => {
+    const order = newId ? await db.order.findUnique({ where: { id: newId }, select: { id: true, number: true } }) : null;
+    return order && savedAlready(order.number, { id: order.id });
+  };
+  const before = await savedBefore();
+  if (before) return before;
   const target = id ? await getOrder(db, id) : null;
   if (id && !target) return errorState(t("problems.notFound"));
   if (target?.customer.deletedAt) return errorState(t("problems.customerDeleted"));
@@ -168,10 +176,10 @@ export async function saveOrderAction(_previous: OrderFormState, formData: FormD
   const ratesToCheck = !seesPrices && (toCheck || (saved?.ratesToCheck ?? false));
 
   const after = rows.map((row) => lineText(row, tu(row.unit)));
-  const before = (saved?.items ?? []).map((line) => lineText(line, tu(line.unit)));
+  const earlier = (saved?.items ?? []).map((line) => lineText(line, tu(line.unit)));
   // A rate counts as "last rate" once someone who sees it gave it: the lines whose rate changed, or all
   // of them when they were unchecked until now.
-  const changedLines = lineChanges(before, after);
+  const changedLines = lineChanges(earlier, after);
   const given =
     !seesPrices
       ? []
@@ -188,7 +196,7 @@ export async function saveOrderAction(_previous: OrderFormState, formData: FormD
       if (!target || !saved) {
         const number = await takeNextNumber(tx, user.companyId, "ORDER", company.orderPrefix, data.orderDate);
         const order = await tx.order.create({
-          data: { companyId: user.companyId, number, customerId: customer.id, createdById: user.id, ratesToCheck, ...data, ...totals },
+          data: { id: newId, companyId: user.companyId, number, customerId: customer.id, createdById: user.id, ratesToCheck, ...data, ...totals },
           select: { id: true, number: true },
         });
         await tx.orderItem.createMany({ data: rows.map((row) => ({ ...row, orderId: order.id })) });
@@ -249,6 +257,8 @@ export async function saveOrderAction(_previous: OrderFormState, formData: FormD
       return target;
     });
   } catch (error) {
+    const meanwhile = isTaken(error) ? await savedBefore() : null;
+    if (meanwhile) return meanwhile;
     if (!(error instanceof Outdated)) throw error;
     return errorState(t("problems.changedMeanwhile"), { values: raw });
   }

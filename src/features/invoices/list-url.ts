@@ -1,7 +1,7 @@
 // The address of the invoice list with its search, chip and page: used by the list itself, and to come
 // back to the same place from an invoice (?list=…).
 
-export const LIST_SHOWS = ["unpaid", "overdue", "paid", "cancelled", "all"] as const;
+export const LIST_SHOWS = ["unpaid", "overdue", "cheque", "paid", "cancelled", "all"] as const;
 export type InvoiceListShow = (typeof LIST_SHOWS)[number];
 export type InvoiceListView = { q: string; show: InvoiceListShow; page: number };
 

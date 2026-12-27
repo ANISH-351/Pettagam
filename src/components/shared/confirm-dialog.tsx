@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useServerCall } from "./use-server-call";
 
 /** Asks before doing something that can't easily be undone (PROJECT_SPEC §4: confirm before delete). */
 export function ConfirmDialog({
@@ -37,11 +38,11 @@ export function ConfirmDialog({
   confirmLabel: React.ReactNode;
   cancelLabel: React.ReactNode;
   destructive?: boolean;
-  /** Runs when confirmed; the dialog closes when it finishes. */
+  /** Runs when confirmed; the dialog closes when it finishes, and stays open when the server gave no answer. */
   onConfirm: () => Promise<unknown> | unknown;
 }) {
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
@@ -61,7 +62,7 @@ export function ConfirmDialog({
             aria-busy={pending}
             className={cn(destructive && "bg-destructive text-white hover:bg-destructive/90")}
             onClick={() =>
-              startTransition(async () => {
+              call(async () => {
                 await onConfirm();
                 setOpen(false);
               })

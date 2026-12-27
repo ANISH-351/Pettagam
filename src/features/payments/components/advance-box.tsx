@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DateText, MoneyText } from "@/components/shared/text-formats";
+import { ChequeBadge } from "@/features/cheques/components/cheque-badge";
 import { invoiceHref } from "@/features/invoices/list-url";
 import { toISODate } from "@/lib/dates";
 import { formatMoney, toDec, type MoneyValue } from "@/lib/money";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { advanceOf, counts, quickAmounts } from "../advance";
 import { paymentHref } from "../list-url";
 import type { Receipt } from "../queries";
-import { CancelReceipt, RecordAdvance } from "./advance-panels";
+import { CancelReceipt, RecordAdvance, type AdvanceCheques } from "./advance-panels";
 
 /**
  * Total, advance and what is left of an order. The receipts themselves are for Owner and Accounts
@@ -22,6 +23,7 @@ export async function AdvanceBox({
   advances,
   receipts,
   canManage,
+  cheques,
   today,
 }: {
   order: { id: string; cancelled: boolean };
@@ -31,6 +33,8 @@ export async function AdvanceBox({
   receipts: Receipt[] | null;
   /** Owner and Accounts: record one, and cancel one, also after the order was cancelled (money given back). */
   canManage: boolean;
+  /** For the form; null when nothing can be recorded. */
+  cheques: AdvanceCheques | null;
   today: Date;
 }) {
   const t = await getTranslations("payments");
@@ -61,7 +65,14 @@ export async function AdvanceBox({
                       {formatMoney(receipt.amount)}
                     </span>
                     <span className="text-sm">{t(`modes.${receipt.mode}`)}</span>
-                    {!valid && <StatusBadge tone="grey">{t(`states.${receipt.status}`)}</StatusBadge>}
+                    {receipt.cheque ? (
+                      <>
+                        <span className="text-sm tabular-nums">{receipt.cheque.chequeNumber}</span>
+                        <ChequeBadge status={receipt.cheque.status} payment={receipt.status} />
+                      </>
+                    ) : (
+                      !valid && <StatusBadge tone="grey">{t(`states.${receipt.status}`)}</StatusBadge>
+                    )}
                   </p>
                   <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
                     <Link href={paymentHref(receipt.id)} className="-my-3 py-3 font-medium text-primary underline-offset-4 hover:underline">
@@ -98,7 +109,7 @@ export async function AdvanceBox({
         </ul>
       )}
 
-      {canManage && !order.cancelled && !left.isZero() && (
+      {canManage && cheques && !order.cancelled && !left.isZero() && (
         <div className="flex flex-wrap *:grow sm:*:grow-0">
           <RecordAdvance
             orderId={order.id}
@@ -106,8 +117,9 @@ export async function AdvanceBox({
             left={left.toFixed(2)}
             quick={quickAmounts(total, left)}
             today={toISODate(today)}
+            cheques={cheques}
             cancelled={(receipts ?? [])
-              .filter((receipt) => !counts(receipt))
+              .filter((receipt) => receipt.status === "CANCELLED")
               .map((receipt) => ({
                 id: receipt.id,
                 amount: receipt.amount.toFixed(2),
@@ -115,6 +127,9 @@ export async function AdvanceBox({
                 mode: receipt.mode,
                 reference: receipt.reference ?? "",
                 note: receipt.note ?? "",
+                chequeNumber: receipt.cheque?.chequeNumber ?? "",
+                bankName: receipt.cheque?.bankName ?? "",
+                chequeDate: receipt.cheque ? toISODate(receipt.cheque.chequeDate) : "",
               }))}
           />
         </div>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { FileCheck2, Loader2, RotateCcw, ThumbsDown, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BottomPanel, PANEL_FORM, PanelBody, PanelFooter } from "@/components/shared/bottom-panel";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import type { EnquiryStatus } from "@/generated/prisma/enums";
 import { IDLE } from "@/lib/forms";
@@ -18,14 +19,14 @@ import { LostFields } from "./lost-fields";
 /** The next steps an enquiry can take from where it is now. */
 export function StatusActions({ id, status, name }: { id: string; status: EnquiryStatus; name: string }) {
   const t = useTranslations("enquiries");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   const [tapped, setTapped] = useState<StatusMove | null>(null);
   const [askingWhy, setAskingWhy] = useState(false);
   const moves = movesFrom(status);
 
   const move = (to: Exclude<StatusMove, "LOST">) => {
     setTapped(to);
-    startTransition(async () => {
+    call(async () => {
       const result = await moveEnquiryAction({ id, from: status, move: to });
       if (result.status === "success") toast.success(result.message);
       else toast.error(result.message);

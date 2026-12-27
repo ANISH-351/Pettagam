@@ -7,6 +7,7 @@ const TONES: Record<InvoiceState, StatusTone> = {
   PART_PAID: "amber",
   OVERDUE: "red",
   PAID: "green",
+  CHEQUE: "amber",
   CANCELLED: "grey",
 };
 

@@ -29,6 +29,7 @@ import { diffFields, logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext, type AppContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
 import { takeNextNumber } from "@/server/numbering";
+import { isTaken, onceId, savedAlready } from "@/server/once";
 import { closeLinks } from "@/server/public-links";
 import type { ScopedTx } from "@/server/tenant";
 import { quoteLabel } from "./label";
@@ -81,6 +82,13 @@ export async function saveQuotationAction(_previous: QuoteFormState, formData: F
     "lines",
     "intent",
   ]);
+  const newId = id ? undefined : onceId(user, formData);
+  const savedBefore = async () => {
+    const quotation = newId ? await db.quotation.findUnique({ where: { id: newId }, select: { id: true, number: true } }) : null;
+    return quotation && savedAlready(quotation.number, { id: quotation.id, send: intent === "send" });
+  };
+  const before = await savedBefore();
+  if (before) return before;
   const target = id ? await getQuotation(db, id) : null;
   if (id && !target) return errorState(t("problems.notFound"));
   if (target?.customer.deletedAt) return errorState(t("problems.customerDeleted"));
@@ -161,6 +169,7 @@ export async function saveQuotationAction(_previous: QuoteFormState, formData: F
         const number = await takeNextNumber(tx, user.companyId, "QUOTATION", company.quotationPrefix, data.quoteDate);
         const quotation = await tx.quotation.create({
           data: {
+            id: newId,
             companyId: user.companyId,
             number,
             customerId: customer.id,
@@ -239,6 +248,8 @@ export async function saveQuotationAction(_previous: QuoteFormState, formData: F
       return target;
     });
   } catch (error) {
+    const meanwhile = isTaken(error) ? await savedBefore() : null;
+    if (meanwhile) return meanwhile;
     if (!(error instanceof Outdated)) throw error;
     return errorState(
       error.what === "quotation" ? t("problems.changedMeanwhile") : (await getTranslations("enquiries"))("alreadyLinked"),

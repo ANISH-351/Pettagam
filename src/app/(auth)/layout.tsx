@@ -4,10 +4,14 @@ import { HtmlLang } from "@/components/layout/html-lang";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { LogoMark } from "@/components/layout/logo";
 import { Toaster } from "@/components/ui/sonner";
+import { PhoneApp } from "@/features/install/components/phone-app";
+import { INSTALLABLE } from "@/features/install/metadata";
 
 // Login and password screens: no navigation, just the language toggle. Reads the language
 // cookie, so (like the signed-in area) it isn't an instant static shell.
 export const instant = false;
+
+export const metadata = INSTALLABLE;
 
 export default async function AuthLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
@@ -27,6 +31,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
       </div>
       <Toaster position="top-center" />
       <HtmlLang lang={locale} />
+      <PhoneApp />
     </NextIntlClientProvider>
   );
 }

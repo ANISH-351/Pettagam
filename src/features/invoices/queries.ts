@@ -22,6 +22,8 @@ const listSelect = {
   balanceDue: true,
   givenAt: true,
   customer: { select: { id: true, name: true, deletedAt: true } },
+  // Only for the badge: cheques on it that haven't cleared.
+  allocations: { where: { payment: { status: "PENDING" } }, select: { amount: true, payment: { select: { status: true } } } },
 } satisfies Prisma.InvoiceSelect;
 
 export type InvoiceListRow = Prisma.InvoiceGetPayload<{ select: typeof listSelect }>;
@@ -35,8 +37,10 @@ function shown(show: InvoiceListShow, today: Date): Prisma.InvoiceWhereInput {
       return OPEN;
     case "overdue":
       return { ...OPEN, dueDate: { lt: today } };
+    case "cheque":
+      return { status: "ISSUED", balanceDue: { lte: 0 }, allocations: { some: { payment: { status: "PENDING" } } } };
     case "paid":
-      return { status: "ISSUED", balanceDue: { lte: 0 } };
+      return { status: "ISSUED", balanceDue: { lte: 0 }, allocations: { none: { payment: { status: "PENDING" } } } };
     case "cancelled":
       return { status: "CANCELLED" };
     case "all":
@@ -144,7 +148,17 @@ const detailSelect = {
     select: {
       amount: true,
       payment: {
-        select: { id: true, number: true, paymentDate: true, mode: true, orderId: true, tdsAmount: true, discountAmount: true },
+        select: {
+          id: true,
+          number: true,
+          paymentDate: true,
+          mode: true,
+          status: true,
+          orderId: true,
+          tdsAmount: true,
+          discountAmount: true,
+          cheque: { select: { chequeNumber: true, status: true } },
+        },
       },
     },
     orderBy: { createdAt: "asc" },

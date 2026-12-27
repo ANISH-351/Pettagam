@@ -1,6 +1,6 @@
 # Progress
 
-Build order and details: `PHASE1_PLAN.md` §8. Updated 25-12-2026.
+Build order and details: `PHASE1_PLAN.md` §8. Updated 26-12-2026.
 
 | # | Module | Status |
 |---|---|---|
@@ -13,9 +13,117 @@ Build order and details: `PHASE1_PLAN.md` §8. Updated 25-12-2026.
 | 7 | Orders | **Done.** Used as all four roles with a test browser, at 360 px and on desktop, in English and Tamil |
 | 8 | Invoices | **Done.** Used as all four roles with a test browser, at 360 px and on desktop, in English and Tamil |
 | 9 | Payments & Money to receive | **Done.** Used as all four roles with a test browser, at 360 px and on desktop, in English and Tamil. **UPI code and link still to be tried with real UPI apps** |
-| 10 | Cheques | not started |
-| 11 | Dashboard | not started |
-| 12 | Demo seed, PWA, backups, README | not started |
+| 10 | Cheques | **Done.** Used as all four roles with a test browser, at 360 px and on desktop, in English and Tamil |
+| 11 | Dashboard | **Done.** Used as all four roles with a test browser, at 360 px and on desktop, in English and Tamil. **Sending the summary to yourself still to be tried on a phone** |
+| 12 | Demo seed, PWA, backups, README | **Done.** Tested with a test browser and a pretend server on this computer. **Still to be tried: a real phone, a real server** |
+
+## Step 12: what's done
+- **No form is lost without internet.** What was typed stays, with a message why, in every form. Buttons say it too, and their window stays
+  open. One line at the top says "No internet".
+- **Saving again never makes a second one,** also when only the answer was lost: quotations, orders, invoices, old bills, payments,
+  advances, enquiries and follow-ups. The second save opens the first: "… was already saved".
+- **The app on the phone:** own icon, opens without the address bar. Menu → **Put the app on your phone**: a button where the browser can
+  do it, the steps on an iPhone, a code for the camera on a computer. Buyers' pages don't mention it.
+- **No connection:** a page of our own in both languages, which goes on by itself. Nothing else is kept on the phone.
+- **Protection headers** on every page: nothing from other addresses, no foreign frames.
+- **Demo data** fits on any day of the year, also just after 1 April. The demo company has a logo. On a server its password is random.
+- **`npm run backup`, `npm run restore`:** the whole database in one file, checked after writing; 14 days and the first of each month for
+  a year. Restore shows what is in a backup, saves the present state first and asks for "yes".
+- **`scripts/update-server.sh`:** one command for the first time and for every update. The old version runs until the new one is ready, and
+  again if the new one doesn't answer. `deploy/` has the files for PM2 and Nginx.
+- **README** in a new order, with the guide for the server and a tour of 10 minutes for a client. What to try after each step is in
+  `docs/try-it.md` now.
+- **Database:** no change. No new package.
+- **Checks passing (26-12-2026):** `npm run typecheck`, `npm run lint`, `npm test` (552 tests), `npm run build`.
+
+## Step 12: tested (26-12-2026)
+With a test browser on the production build, on this computer; outside addresses were blocked and no message was sent.
+- **22 kinds of form without internet,** with all their fields before and after; delete, language, log out and Send on WhatsApp as well.
+- **The answer lost after saving:** quotation, order, invoice with and without an order, payment, advance, old bill, enquiry. Saved
+  again: one of each, no gap in the numbers, all amounts add up.
+- **Installing:** Chrome's own check says yes for the app and no for a buyer's page. Opened as an app, the menu line is gone.
+- **46 pages,** in English or Tamil at 360 px: nothing blocked, nothing wider than the screen. PDFs open.
+- **Demo data** as if on 1 January, 1 March, 1 April, 10 April and just after midnight. Two resets left another company as it was.
+- **Backup and restore:** every line the same afterwards. Wrong password, full disk, a cut-off or foreign file, a restore that breaks
+  halfway, restoring while the app runs: refused or put back, with a clear message.
+- **A pretend server:** the update script, PM2 and Nginx with https in a temporary folder. First installation; an update while a form was
+  open, which could still be saved; a version that doesn't build; one that doesn't start; two updates at once. A made-up visitor's
+  address doesn't get around the login limit.
+- **The same form five times at the same moment:** quotation, order, invoice, payment, advance: one of each.
+- **Again:** the tests of steps 8 to 11 that save documents: invoices of orders, advances, cheques with every step taken back, payments,
+  reminders, Home against the tables, all four roles, a brand-new company, month ends, 5,000 bills.
+- **Not tested:** a real phone (icon, steps on an iPhone), a real server with a domain, the certificate from Let's Encrypt, starting after a
+  reboot, the nightly run by cron.
+
+## Step 11: what's done
+- **Home, for each role what concerns it** (`src/features/dashboard/cards.ts`). Every number opens the list it counts and uses the same
+  conditions as that list. What a role doesn't see isn't read from the database.
+- **Owner:** money to receive (with cheques not cleared), overdue, received this month; open orders, follow-ups, quotes pending; top 5
+  overdue customers by amount, follow-ups to do, orders due this week; money received in the last 6 months as bars.
+- **Sales:** own follow-ups, quotes, new enquiries. **Accounts:** the money cards, cheques, own follow-ups. **Supervisor:** open, late
+  and due orders, without prices.
+- **The chart is drawn by ourselves:** no new package. Tap a bar for the exact amount.
+- **Today's summary** (owner): today or yesterday in five numbers, **Send to my WhatsApp**, **Another chat**. The text can be changed
+  in Settings → WhatsApp messages; every sending is in the activity log.
+- **First steps** for a new company: address, item, customer, quotation. They get their ticks by themselves and go away when all are
+  done, or with **Hide**.
+- **Payments** has a chip "This month": what "Received this month" adds up.
+- **Database:** no change. No new package.
+- **Demo data:** 10 older bills, all paid, so the chart has six bars; one quotation, one order and one payment are from today.
+- **Checks passing (26-12-2026):** `npm run typecheck`, `npm run lint`, `npm test` (522 tests), `npm run build`.
+
+## Step 11: tested (26-12-2026)
+With a test browser on the production build, on this computer; outside addresses were blocked and no message was sent.
+- **Every card of all four roles** against sums made straight from the tables: at the start, after a payment, a cheque recorded,
+  cleared, taken back and bounced, a cancelled receipt; then a follow-up done, late orders and quotations on and past their last
+  day, these three set directly in the database.
+- **The lists behind the cards** have as many lines, or the same sum. Follow-ups were compared with the tables only.
+- **Dates:** last day of April, 1 May, 1 April; a cheque of March cleared in April; one second before and at midnight in India.
+- **The summary:** today, yesterday, a day without anything; a quotation in two versions on one day; a cancelled order; waiting,
+  bounced and cancelled money. The link has the right number and text, also in Tamil, with a changed text and without a mobile.
+- **A new company:** all at zero, each step with its tick, Hide. The test companies were removed again.
+- **Large:** ₹98 crore and a very long name at 360 px; 5,000 bills and 3,000 receipts: Home's numbers in about 0.3 seconds.
+- **Other roles:** no totals and, for the Supervisor, no prices on Home or in the data behind it; `/summary` and its sending refused.
+- **The chart:** mouse, keyboard, names for screen readers, contrast, months without money.
+- **Again:** the tests of step 10 (cheques, payments, reminders, buyer's pages).
+- **Not tested:** a real phone, WhatsApp's chat with yourself, a screen reader itself.
+
+## Step 10: what's done
+- **Cheque is the fourth way to pay,** in Record payment and in Record advance: number, bank and the date on it. It closes its
+  bills as soon as it is recorded, also one dated next month. **Another cheque** keeps customer and bank for the next one.
+- **In hand → Deposited → Cleared or Bounced,** one button and a day each. Not before the date on it, not after three months.
+  **Take back** undoes a wrong tap, **Deposit again** is there after a bounce.
+- **A bounce** asks for the reason, opens the bills again (also TDS and discount that came with it) and makes a follow-up for
+  today. One line names the last day for a legal notice.
+- **Cheques:** starts on "Due this week"; chips, search, the sum, the next step on every line. The number in the menu says how
+  many can go to the bank today.
+- **Elsewhere:** "Cheques not cleared" in Money to receive; **Cheque pending** on invoices, with a chip; the sum of Payments
+  counts cheques only once they have cleared; the buyer's pages and the PDF name the cheques we have.
+- **Warnings:** the same cheque again; a customer whose cheque bounced before.
+- **Roles:** Owner and Accounts everything here. Sales and Supervisor nothing; Sales aren't told about a bounce.
+- **For step 11:** a cheque that hasn't cleared is a payment with status `PENDING`: it counts on bills, but isn't money received.
+  `notCleared()` and `toDepositCount()` in `src/features/cheques/queries.ts` have the sums for Home.
+- **Database:** no change. No new package.
+- **Demo data:** 4 cheques, one in each state, and the follow-up of the bounced one.
+- **Checks passing (26-12-2026):** `npm run typecheck`, `npm run lint`, `npm test` (510 tests), `npm run build`.
+
+## Step 10: tested (26-12-2026)
+With a test browser on the production build, on this computer; outside addresses were blocked.
+- **The whole way:** in hand, deposited, cleared; bounced; deposited again and cleared. Every step was taken back and compared
+  with the state before: bills, advances, cheque and follow-ups were the same. After every round all amounts were added up again.
+- **With** one bill, two bills, more than the bills, no bill, TDS, a discount, and as an advance on an order that an invoice then
+  used.
+- **Meanwhile:** the bill was paid otherwise and the cheque deposited again; an invoice cancelled with a cheque on it.
+- **Refused, sent directly to the server:** wrong numbers, no bank, a date over a year ahead, a cheque too old by one day, deposited
+  before its date, cleared before it was deposited, any day in the future, a bounce without a reason, a step on a cancelled one.
+- **At the same moment:** cleared and bounced by two people (one counts, the other is told); two people taking back the same step;
+  a triple tap on Bounced (one follow-up); bounced while its invoice is cancelled, and while a new invoice takes the advance.
+- **Dates:** the last valid day and one day later; due in 7 and in 8 days. The end of a month is covered by unit tests.
+- **The buyer's pages and the PDF** with a cheque in hand, deposited, cleared and bounced.
+- **Sales and Supervisor:** no cheque in 15 pages or the data behind them; marking one as cleared refused.
+- **Again:** the tests of step 9 (payments, reminders, buyer's page, ages, 5,000 bills) and of step 8 (invoices). The QR code was
+  compared with a fresh one this time, not read back by a program.
+- **Not tested:** a real phone.
 
 ## Step 9: what's done
 - **Record payment** from Money to receive, a customer or an invoice: cash, UPI or bank transfer. The oldest bill is paid first,
@@ -34,7 +142,6 @@ Build order and details: `PHASE1_PLAN.md` §8. Updated 25-12-2026.
 - **"Pay by UPI" button:** off until you switch it on in Settings → Bank & UPI. The ₹1 test link is there.
 - **Customers:** what each one owes, chips With dues and Overdue, Payments tab. The quotation and order forms show open dues.
 - **Roles:** Owner and Accounts everything here. Sales see only what a customer owes. Supervisor nothing.
-- **For step 10:** a cheque is a payment with status `PENDING`; it may go on bills only once it is cleared, through `setBills()`.
 - **Database:** one small migration, `20261225200000_upi_links` (one yes/no field). New package: `qrcode`.
 - **Demo data:** 8 payments and 2 reminders.
 - **Checks passing (25-12-2026):** `npm run typecheck`, `npm run lint`, `npm test` (487 tests), `npm run build`.
@@ -351,10 +458,23 @@ Mostly with a test browser on the production build, on this computer.
 - `<html lang>` now follows the chosen language, for screen readers.
 
 ## Next
-Step 10, Cheques: no plan yet. Before the first real reminder, try the QR code and the ₹1 link with your own UPI ID in two or
-three UPI apps (Settings → Bank & UPI). Before the first real invoice, have your accountant confirm the points in `plans/08-invoices.md` §5.
+Phase 1 is complete. After it comes the UI polish pass (the fourth prompt in the spec), when you ask for it.
+
+Before the first real customer:
+- Try the app on a phone (README, "On your Android phone, over USB"), and rent the server (README, "On a server").
+- Send yourself one summary from your phone, to see that WhatsApp opens the chat with yourself.
+- Before you rely on the three months, the legal notice or the clearing times of cheques, have your bank, lawyer and accountant confirm
+  `plans/10-cheques.md` §5.
+- Before the first real reminder, try the QR code and the ₹1 link with your own UPI ID in two or three UPI apps (Settings → Bank & UPI).
+- Before the first real invoice, have your accountant confirm the points in `plans/08-invoices.md` §5.
 
 ## Known issues / notes
+- Without internet the app shows nothing, not even the last list: customers and amounts are never kept on the phone (`plans/12` Q1).
+- A chosen file (logo, Excel) may have to be chosen again after a save without internet.
+- A backup that fails doesn't tell anybody by itself. Look at `~/pettagam/backup.log` once a month.
+- One company alone can't be brought back from a backup: restore sets back all of them.
+- On a computer or phone with an open app, a new version arrives at the next tap. A form that the new version doesn't know any more
+  can't be saved; it says so, and the text can be copied.
 - In `npm run dev` only: when someone who must change their password opens an app screen, the terminal prints
   "Could not validate `instant` … NEXT_REDIRECT". The redirect works; it is a development check.
 - Every screen sends the whole text file of its language to the browser (Tamil: 28 KB, about 6 KB compressed).
@@ -369,14 +489,18 @@ three UPI apps (Settings → Bank & UPI). Before the first real invoice, have yo
   this version of Next.js works; the page is marked "noindex", so Google doesn't list it.
 - PDFs of deleted quotations stay in `storage/pdf/`. Emptying that folder does no harm: they are made again when needed.
 - `npm run seed` adds the company, four logins, 15 customers, 20 items, 10 enquiries, 10 follow-ups, 12 quotations
-  (with the follow-ups the app plans for them), 8 orders with 3 advances, 12 invoices, 3 old bills, 8 payments and 2 reminders.
+  (with the follow-ups the app plans for them), 8 orders with 3 advances, 12 invoices, 3 old bills, 8 payments, 4 cheques, 2 reminders and
+  10 older bills that are paid. The days count from the day you load it, so run `npm run seed:reset` before a demo.
 - The demo items' HSN codes and GST rates come from public tax guides, not from an official notification. Have an
   accountant confirm them, and the ₹2,500 garment rule, before real bills.
 - Two people saving the same new item name in the same second could both succeed; the check has no database lock.
 - The demo customers' numbers are made up. To try WhatsApp for real, put your own number in `.env` as
   `DEMO_WHATSAPP_NUMBER` and run `npm run seed:reset`.
-- A customer with an open order or an unpaid bill can't be deleted.
+- A customer with an open order, an unpaid bill or a cheque that hasn't cleared can't be deleted.
+- The daily summary isn't sent by itself. Somebody taps the button; that would need the WhatsApp API.
+- The first steps don't come back after **Hide**.
 - The app can't see whether a buyer paid by UPI or bank. Somebody records the payment when it arrives.
+- The app can't see whether a cheque cleared. Somebody marks it when the money is in the account.
 - Money given back to a customer has no entry of its own: cancel the receipt with that reason.
 - The app can't make e-invoices (IRN), work out GST on advances, or make bills for the composition scheme.
 - Three copies printed in one go carry the invoice number but no page numbers: Chrome can't start at 1 again for each copy.

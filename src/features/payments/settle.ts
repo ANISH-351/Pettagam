@@ -6,12 +6,13 @@ import { D, toDec, type Dec, type MoneyValue } from "@/lib/money";
 import { logActivity, type Changes } from "@/server/activity-log";
 import type { AppContext } from "@/server/auth/current-user";
 import type { ScopedDb, ScopedTx } from "@/server/tenant";
-import { isFreeFor, takeAdvances } from "./advance";
-import { shareHeld } from "./allocate";
+import { isFreeFor, IT_COUNTS, takeAdvances } from "./advance";
+import { shareHeld, shareProblem } from "./allocate";
 
 // What is paid on an invoice and what is left (plans/08-invoices.md §4). Everything that moves money
 // between receipts and invoices goes through this file. TDS and discounts settle a bill like money does
-// (plans/09-payments.md), but never become an advance: a receipt's `unallocated` is only money that came.
+// (plans/09-payments.md), but never become an advance: a receipt's `unallocated` is only money that came. A cheque
+// counts from the day it is recorded until it bounces (plans/10-cheques.md).
 
 /**
  * A transaction in which nobody else of this company bills, or moves money. The invoice counter is
@@ -42,7 +43,7 @@ export const lockMoney = (tx: ScopedTx, companyId: string) =>
 export async function recount(tx: ScopedTx, invoiceId: string): Promise<{ amountPaid: Dec; balanceDue: Dec }> {
   const [invoice, paid] = await Promise.all([
     tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { grandTotal: true } }),
-    tx.paymentAllocation.aggregate({ where: { invoiceId, payment: { status: "CLEARED" } }, _sum: { amount: true } }),
+    tx.paymentAllocation.aggregate({ where: { invoiceId, payment: IT_COUNTS }, _sum: { amount: true } }),
   ]);
   const amountPaid = toDec(paid._sum.amount);
   const balanceDue = toDec(invoice.grandTotal).minus(amountPaid);
@@ -70,7 +71,7 @@ export const orderStanding = (order: HeldOrder | null) =>
 /** Receipts of a customer with money that is on no invoice yet; the oldest first. */
 export async function unusedMoney(db: ScopedDb | ScopedTx, customerId: string) {
   const held = await db.payment.findMany({
-    where: { customerId, status: "CLEARED", unallocated: { gt: 0 } },
+    where: { customerId, ...IT_COUNTS, unallocated: { gt: 0 } },
     select: { id: true, number: true, orderId: true, unallocated: true, order: { select: heldOrderSelect } },
     orderBy: [{ paymentDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
@@ -233,7 +234,42 @@ export async function payOpenInvoices(
   return numbers;
 }
 
-/** Takes a receipt that is being cancelled off the invoices it paid, which are open again. */
+/** What a receipt pays now. A bounced cheque remembers it, for the case that it is deposited again. */
+export async function billsOf(tx: ScopedTx, paymentId: string): Promise<{ id: string; amount: string }[]> {
+  const rows = await tx.paymentAllocation.findMany({
+    where: { paymentId },
+    select: { invoiceId: true, amount: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return rows.map(({ invoiceId, amount }) => ({ id: invoiceId, amount: amount.toFixed(2) }));
+}
+
+type Whole = { id: string; number: string; customerId: string; amount: MoneyValue; tdsAmount: MoneyValue; discountAmount: MoneyValue };
+
+/**
+ * A bounced cheque that counts again goes back on the bills it had, as far as they are still open; the rest stays as an
+ * advance. Null when its TDS or discount no longer fits on them: these can't become an advance.
+ */
+export async function putBack(tx: ScopedTx, who: Who, payment: Whole, bills: readonly { id: string; amount: string }[]): Promise<Changes | null> {
+  const open = await tx.invoice.findMany({
+    where: { id: { in: bills.map(({ id }) => id) }, customerId: payment.customerId, status: "ISSUED" },
+    select: { id: true, balanceDue: true },
+  });
+  const shares = new Map(
+    bills.flatMap(({ id, amount }) => {
+      const share = D.min(toDec(amount), toDec(open.find((bill) => bill.id === id)?.balanceDue));
+      return share.greaterThan(0) ? [[id, share] as const] : [];
+    }),
+  );
+  const money = { amount: payment.amount, tds: payment.tdsAmount, discount: payment.discountAmount };
+  if (shareProblem(money, shares, open.map(({ id, balanceDue }) => ({ id, left: balanceDue })))) return null;
+  const whole = toDec(money.amount).plus(toDec(money.tds)).plus(toDec(money.discount));
+  // It counts again before its bills are added up.
+  await tx.payment.update({ where: { id: payment.id }, data: { status: "PENDING", clearedOn: null, unallocated: whole.toFixed(2) } });
+  return setBills(tx, who, payment, shares);
+}
+
+/** Takes a receipt that is cancelled, or a cheque that bounced, off the invoices it paid, which are open again. */
 export async function takeOffInvoices(
   tx: ScopedTx,
   who: Who,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MoneyText } from "@/components/shared/text-formats";
 import { quotationDocument } from "@/features/documents/document";
+import { byCheque } from "@/features/invoices/status";
 import { invoiceDocument } from "@/features/invoices/document";
 import { publicDocument } from "@/features/public-page/load";
 import { HowToPay } from "@/features/public-page/how-to-pay";
@@ -100,6 +101,7 @@ async function PublicInvoice({ token, found }: { token: string; found: Of<"invoi
   const cancelled = invoice.status === "CANCELLED";
   const left = toDec(invoice.balanceDue);
   const paid = toDec(invoice.amountPaid);
+  const onCheque = byCheque(invoice);
   const late = invoice.dueDate < todayIST();
   return (
     <PublicShell
@@ -139,8 +141,13 @@ async function PublicInvoice({ token, found }: { token: string; found: Of<"invoi
             </Row>
           </dl>
           <p className={cn("text-sm", late && !left.isZero() ? "text-red-700" : "text-muted-foreground")}>
-            {left.isZero() ? t("allPaid") : t(late ? "wasDue" : "payBy", { date: formatDate(invoice.dueDate) })}
+            {left.isZero() ? t(onCheque.isZero() ? "allPaid" : "chequeWaiting") : t(late ? "wasDue" : "payBy", { date: formatDate(invoice.dueDate) })}
           </p>
+          {!left.isZero() && !onCheque.isZero() && (
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {t("chequeWaiting")}: {formatMoney(onCheque)}
+            </p>
+          )}
         </section>
       )}
     </PublicShell>

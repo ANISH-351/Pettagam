@@ -82,6 +82,13 @@ export async function listQuotations(
   return { rows, total };
 }
 
+/** For Home, by the same conditions as the chips. */
+export async function quoteCounts(db: ScopedDb, today: Date): Promise<{ sent: number; expired: number }> {
+  const count = (show: QuoteListShow) => db.quotation.count({ where: shown(show, "", today) });
+  const [sent, expired] = await Promise.all([count("sent"), count("expired")]);
+  return { sent, expired };
+}
+
 /** For the Quotations tab of a customer's page. */
 export async function customerQuotations(db: ScopedDb, customerId: string, take = 50): Promise<QuoteListRow[]> {
   return db.quotation.findMany({ where: { customerId }, select: listSelect, orderBy: NEWEST, take });

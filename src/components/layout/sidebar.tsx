@@ -9,7 +9,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo";
 import { NavCount } from "./nav-count";
-import { isActivePath, navFor, SIDEBAR_COOKIE, type NavCounts } from "./nav-items";
+import { countLabel, isActivePath, navFor, SIDEBAR_COOKIE, type NavCounts } from "./nav-items";
 
 /** Desktop navigation (1024 px and up). Collapses to icons; the choice is kept in a cookie. */
 export function Sidebar({
@@ -63,7 +63,7 @@ export function Sidebar({
                 )}
                 <NavCount
                   count={counts[item.key] ?? 0}
-                  label={t("followUpsDue", { count: counts[item.key] ?? 0 })}
+                  label={t(countLabel(item.key), { count: counts[item.key] ?? 0 })}
                   className={cn(collapsed && "absolute top-0.5 right-0.5 h-4 min-w-4 px-1 text-[10px]")}
                 />
               </>

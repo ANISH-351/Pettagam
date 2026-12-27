@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2, PackagePlus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BottomPanel, PanelBody } from "@/components/shared/bottom-panel";
 import { useLiveSearch } from "@/components/shared/use-live-search";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ItemForm } from "@/features/items/components/item-form";
@@ -44,7 +45,7 @@ export function ItemPicker({
   const t = useTranslations("documents");
   const te = useTranslations("errors");
   const [adding, setAdding] = useState(false);
-  const [taking, startTaking] = useTransition();
+  const [taking, startTaking] = useServerCall();
   const close = () => {
     setAdding(false);
     onClose();

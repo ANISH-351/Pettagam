@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FilePen, Loader2, Pencil, RotateCcw, ThumbsDown, Trash2, Trophy, Undo2 } from "lucide-react";
@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BottomPanel, PANEL_FORM, PanelBody, PanelFooter } from "@/components/shared/bottom-panel";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { LostFields } from "@/features/enquiries/components/lost-fields";
 import { MakeOrder, type MakeOrderProps } from "@/features/orders/components/make-order";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -48,14 +49,14 @@ export function QuoteActions({
   order: Pick<MakeOrderProps, "today" | "expiredOn" | "newTotal">;
 }) {
   const t = useTranslations("quotations");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   const [tapped, setTapped] = useState<"WON" | "BACK" | null>(null);
   const [askingWhy, setAskingWhy] = useState(false);
   const step = { id, revision };
 
   const run = (move: "WON" | "BACK") => {
     setTapped(move);
-    startTransition(async () => {
+    call(async () => {
       show(await (move === "WON" ? markWonAction(step) : reopenQuotationAction(step)));
     });
   };

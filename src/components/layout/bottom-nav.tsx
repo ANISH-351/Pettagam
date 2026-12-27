@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Role } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 import { NavCount } from "./nav-count";
-import { bottomNavFor, isActiveInBottomBar, type NavCounts } from "./nav-items";
+import { bottomNavFor, countLabel, isActiveInBottomBar, type NavCounts } from "./nav-items";
 
 /** Phone navigation: up to 5 items for the user's role, fixed to the bottom of the screen. */
 export function BottomNav({ role, counts }: { role: Role; counts: NavCounts }) {
@@ -45,7 +45,7 @@ export function BottomNav({ role, counts }: { role: Role; counts: NavCounts }) {
                 <Icon className="size-5" aria-hidden />
                 <NavCount
                   count={counts[item.key] ?? 0}
-                  label={t("followUpsDue", { count: counts[item.key] ?? 0 })}
+                  label={t(countLabel(item.key), { count: counts[item.key] ?? 0 })}
                   className="absolute -top-1 left-7 ring-2 ring-card"
                 />
               </span>

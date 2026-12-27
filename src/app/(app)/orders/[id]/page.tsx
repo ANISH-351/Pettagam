@@ -25,6 +25,7 @@ import { getOrder, orderPrices } from "@/features/orders/queries";
 import { daysLate, isOpen } from "@/features/orders/status";
 import { advanceOf } from "@/features/payments/advance";
 import { AdvanceBox } from "@/features/payments/components/advance-box";
+import { forAdvance } from "@/features/cheques/queries";
 import { orderReceipts } from "@/features/payments/queries";
 import { quoteHref } from "@/features/quotations/list-url";
 import { daysBetween, formatDay, formatWithWeekday, todayIST } from "@/lib/dates";
@@ -47,12 +48,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const cancelled = order.status === "CANCELLED";
   const toCheck = prices !== null && prices.ratesToCheck && !cancelled;
   const checking = toCheck && can(user.role, "orders.checkRates");
-  const [company, receipts, entries, last, invoices] = await Promise.all([
+  const canPay = can(user.role, "payments.manage") && order.customer.deletedAt === null;
+  const [company, receipts, entries, last, invoices, cheques] = await Promise.all([
     prices ? docCompany(db, user.companyId) : null,
     can(user.role, "payments.view") ? orderReceipts(db, id) : null,
     entityHistory(db, "order", id, 30),
     checking ? lastRates(db, order.customerId) : {},
     can(user.role, "invoices.view") ? orderInvoices(db, id) : null,
+    canPay && !cancelled ? forAdvance(db, order.customerId, todayIST()) : null,
   ]);
 
   const { number, customer, deliveryDate, quotation } = order;
@@ -187,7 +190,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
           total={prices.grandTotal}
           advances={prices.advances}
           receipts={receipts}
-          canManage={can(user.role, "payments.manage") && !deleted}
+          canManage={canPay}
+          cheques={cheques}
           today={today}
         />
       )}

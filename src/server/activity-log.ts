@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 // transaction as the change itself: who, when, and field old → new.
 // Never pass secrets (password hashes, tokens) in `changes` or `meta`.
 
-export const ENTITY_TYPES = ["company", "user", "customer", "item", "enquiry", "quotation", "order", "payment", "followUp", "messageTemplate", "import", "invoice"] as const; // grows with each module
+export const ENTITY_TYPES = ["company", "user", "customer", "item", "enquiry", "quotation", "order", "payment", "followUp", "messageTemplate", "import", "invoice", "summary"] as const; // grows with each module
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
 export type ActivityAction =
@@ -26,13 +26,15 @@ export type ActivityAction =
   | "import_create" // a record added by an import
   | "import_fill" // a record changed by an import: empty fields filled in, an item's rate replaced
   | "undo_import"
-  | "whatsapp" // a document was sent with sendWhatsApp()
+  | "whatsapp" // a document or the daily summary was sent with sendWhatsApp()
   | "version_discard" // the draft of a new version was thrown away
   | "link_off" // the buyer's link was switched off
   | "rates_checked" // the owner looked at the rates of an order the Supervisor wrote
   | "given" // an invoice was printed, saved as PDF or handed over
-  | "old_due"
-  | "reminder"; // a bill from before the app was added
+  | "old_due" // a bill from before the app was added
+  | "reminder"
+  | "cheque" // a step of a cheque: changes.cheque = [old, new] (features/cheques/history.ts)
+  | "cheque_back"; // its last step was taken back
 
 /** { field: [old, new] }, with values made plain (strings, numbers, booleans, null). */
 export type Changes = Record<string, [ChangeValue, ChangeValue]>;

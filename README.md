@@ -1,16 +1,23 @@
 # Pettagam
 
 Customers, quotations, orders, GST invoices and money to receive, for small businesses in Tamil Nadu.
-Works on phones and computers, in English and Tamil.
+Works on phones and computers, in English and Tamil, and can be put on the home screen like an app.
 
-> This README covers local setup for now. Server deployment (PM2, Nginx, HTTPS, backups) is added in step 12.
+- [On your computer](#on-your-computer): set it up and look around
+- [Showing it to a client](#showing-it-to-a-client): a tour of 10 minutes
+- [On your Android phone, over USB](#on-your-android-phone-over-usb): try it before you have a server
+- [On a server](#on-a-server): from an empty server to the first company
+- [Updates](#updates) and [Backups](#backups)
+- [Commands](#commands), and [what to try after each step](docs/try-it.md)
 
-## Requirements
+---
+
+## On your computer
+
+You need:
 - Node.js 22.13 or newer (developed on Node 26)
-- MariaDB 10.11 or newer, with the `utf8mb4` character set (needed for Tamil text)
+- MariaDB 10.11 or newer
 - Google Chrome or Chromium, for the PDFs. In an unusual place: set `CHROME_PATH` in `.env`
-
-## Local setup
 
 ```bash
 npm install
@@ -19,9 +26,8 @@ cp .env.example .env
 
 Fill in `.env`: the database password, and a random `SESSION_SECRET` (`openssl rand -base64 48`).
 
-### Database setup
-If the `pettagam` database and user don't exist yet, open MariaDB as an administrator (for example
-`sudo mariadb`) and run, with a password of your choice:
+If the `pettagam` database and user don't exist yet, open MariaDB as an administrator (`sudo mariadb`) and run, with a password of
+your choice:
 
 ```sql
 CREATE DATABASE pettagam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -31,11 +37,10 @@ GRANT ALL PRIVILEGES ON pettagam.* TO 'pettagam'@'localhost';
 GRANT ALL PRIVILEGES ON pettagam_shadow.* TO 'pettagam'@'localhost';
 ```
 
-Put the same password in both `DATABASE_URL` and `SHADOW_DATABASE_URL` in `.env`. If it contains
-`@ : / # ?`, write those characters URL-encoded (for example `@` as `%40`).
-`pettagam_shadow` is an empty scratch database that `prisma migrate dev` uses to check new migrations.
+Put the same password in both `DATABASE_URL` and `SHADOW_DATABASE_URL` in `.env`. If it contains `@ : / # ?`, write those characters
+URL-encoded (for example `@` as `%40`). `pettagam_shadow` is an empty database that `prisma migrate dev` uses to check new migrations.
 
-Then create the tables and the demo company:
+Then create the tables and the demo company, and start:
 
 ```bash
 npm run db:deploy
@@ -45,8 +50,8 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Demo logins
-Password for all of them: `demo1234`
+### Demo logins
+Password for all of them: `demo1234`. (Loaded on a server with an https address, the demo gets a random password, which is shown once.)
 
 | Role | Name | Mobile |
 |---|---|---|
@@ -55,132 +60,233 @@ Password for all of them: `demo1234`
 | Accounts | Lakshmi Narayanan | 9000000003 |
 | Supervisor | Murugan Selvam | 9000000004 |
 
-`npm run seed:reset` deletes the demo company's data and creates it again (other companies are not touched).
+`npm run seed:reset` deletes the demo company's data and creates it again, with days counted from today. Other companies are not touched.
 
-## A real company
+### A real company
 ```bash
 npm run company:create
 ```
 Asks for the company name, GSTIN and the owner's mobile number, then prints a temporary password.
 The owner adds the staff from Settings → Staff & logins.
 
-## Try step 1
-1. Log in as the owner. Switch English / தமிழ் in the top bar.
-2. Settings → Company: change the address, upload a logo, type a GSTIN from another state and watch the state change.
-3. Settings → Numbers & terms: change the invoice prefix and next number, and read the "Next:" preview.
-4. Settings → Staff & logins: add a staff member, share the login on WhatsApp, log in as them in a private
-   window, set their own password. Then reset their password or turn their login off, and see them logged out.
-5. Activity log: see every change, with old → new values.
-6. Log in as Sales, Accounts and Supervisor: each sees only their own menu; Settings is refused.
-7. Try all of it at phone width (360 px) and on a desktop.
+---
 
-## Try step 2 (Customers)
-1. As the owner, open Customers: search "erode" or part of a mobile number, tap a tag, open a customer.
-2. Add a customer with the mobile 9000001001: "Is this the same customer?" appears. Open them, or add anyway.
-3. Edit one, change the credit limit, and see old → new in History. Delete one, then restore it from the Deleted chip.
-4. Customers → Import from Excel: upload `prisma/seed/files/sample-customers.xlsx`, tick "Update customers I already have", and
-   check: 6 new, 1 to fill in, 1 already there, 4 with problems. Import, download the problem rows, then undo.
-5. As Sales: no import, no delete, credit terms read-only. As Accounts: only credit terms can be changed.
-   As Supervisor: no Customers at all.
+## Showing it to a client
 
-## Try step 3 (Items)
-1. As the owner, open Items: search "6109" or "fabric", tap a category chip.
-2. Add an item called "baby romper": "You already have this item" appears, with a link to it.
-3. Add a hoodie with HSN 6110, GST 5% and rate 2600: a hint says garments above ₹2,500 are 18%. It can still be saved.
-4. Change a rate and see old → new in History. Delete an item, then restore it from the Deleted chip.
-5. Items → Import from Excel: upload `prisma/seed/files/sample-items.xlsx`, pick 5% for rows without a GST rate, tick
-   "Update items I already have", and check: 7 new, 2 to update (old → new rates shown), 2 already there, 4 with
-   problems. Import, then undo: the old rates are back.
-6. New price list: "Download my items", change a few rates in Excel, upload it with "Update items I already have" ticked.
-7. As Sales: add and edit, but no import or delete. As Accounts: view only. As Supervisor: items without rates.
+Before they come:
+1. Put your own WhatsApp number in `.env` as `DEMO_WHATSAPP_NUMBER`. Every demo customer then has it, so no stranger gets a message.
+2. `npm run seed:reset`, then `npm run build` and `npm start`. The built app is much faster than `npm run dev`.
+3. Log in as the owner. In a second, private window: log in as the Supervisor.
 
-## Try step 4 (Enquiries)
-1. As Sales on a phone: Customers → Enquiries tab. Meena Tex shows "Waiting 4 days" in red.
-2. New enquiry: type a name and a new mobile, pick where it came from, save. It's on top of the list.
-3. New enquiry with the mobile 9000001001: the app recognises Annai Garments and warns that they already have an open
-   enquiry. Open it, or add anyway.
-4. Open an enquiry: mark it as quoted, then Lost without a reason (refused), then with one. Open it again. See History.
-5. On Meena Tex, tap "Add as customer": name and mobile are filled in. Save, and see the enquiry on the customer's page.
-6. As the owner: hand an enquiry to someone else (Edit → Assigned to), delete one, restore it from the Deleted chip.
-7. As Accounts or Supervisor: no Enquiries menu or tab, and http://localhost:3000/enquiries is refused.
+| Minutes | Show | Say |
+|---|---|---|
+| 0–1 | **Home**. Then switch to தமிழ் and back | What you are owed, what is late, what has to leave this week. Everything also in Tamil. |
+| 1–3 | **Quotes → New quotation** for Noyyal Knit Exports, add the polo T-shirt, **Save and send** | It knows the last rate you gave them. The buyer gets a link and a PDF, in English or Tamil. |
+| 3–4 | **QT-2627-0008 → Make order** | One tap, nothing is typed twice. |
+| 4–5 | **The Supervisor's window → Orders** | They see what to make and by when. No prices, anywhere. |
+| 5–6 | **INV-2627-0012 → Print or PDF** | A GST invoice in three copies. The numbers have no gaps, and a given invoice can't be changed any more. |
+| 6–8 | **Money → Bhavani Textiles → Payment**, type `95000` | It closes the oldest bill by itself and keeps the rest on the next one. |
+| 8–9 | **Money → Kongu School Uniforms → Remind** | A friendly reminder with all open bills and a UPI code to pay. |
+| 9–10 | **Today's summary → Another chat**, and choose yourself | The day in one message, every evening. (**Send to my WhatsApp** goes to the demo owner's number, which is made up.) |
 
-## Try step 5 (Follow-ups)
-The demo days count from the day the data is loaded: run `npm run seed:reset` first if you loaded it earlier.
-1. As Sales on a phone: Follow-ups in the bottom bar shows a red 3. Open it: 2 for today, and "1 is overdue" leads to
-   Meena Tex.
-2. Tap Done on Rainbow Boutique and save without text (refused). Tap "Still deciding", pick "In 3 days" as the next
-   follow-up, save. The number is now 2, and the next one is under Upcoming.
-3. Add follow-up: search "velan", tap "Call" and "Tomorrow", save.
-4. Open a follow-up: change the day and see old → new in History. Mark it Not needed with a reason, then open it again.
-5. Enquiries → Meena Tex → Lost: the message says that 1 follow-up was closed. "Open again" brings it back.
-6. As the owner: everyone's follow-ups, each with a name. Pick one person under "Whose follow-ups". Hand an enquiry to
-   someone else (Edit → Assigned to): its open follow-ups go along.
-7. As Accounts: only their own two. Customers → Kongu School Uniforms → Follow-ups shows one line each about Senthil's
-   and Priya's, without the text. As Supervisor: no Follow-ups, and http://localhost:3000/follow-ups is refused.
+Questions that often come: *Cheques?* The menu has them, with bounced ones and a list of what is due. *Our old Excel list?* Customers →
+Import from Excel, with old dues. *Without internet?* What you typed stays, and saves when the connection is back.
 
-## Try step 6 (Quotations)
-Run `npm run seed:reset` first: it adds 12 quotations, dated from today.
-1. As the owner on a phone: Quotes → New quotation. Pick Noyyal Knit Exports, add the polo T-shirt: the list rate is filled in,
-   and "Last rate: ₹272.00 − 2%" stands below with **Use**. Type a quantity and watch the total. Save draft.
-2. Send on WhatsApp: switch between English and தமிழ் and read the message. "Open WhatsApp" opens it with the text ready.
-   The demo numbers are made up: put your own in `DEMO_WHATSAPP_NUMBER` before you tap send.
-3. On that quotation: "See what the buyer sees" and Download PDF. Then PDF in English and PDF in தமிழ்.
-4. Make version 2, change a rate, save it as a draft: the buyer's page still shows version 1. Send it: now it shows version 2.
-5. QT-2627-0008 (Kongu School Uniforms) → Lost, without a reason (refused), then with one. Its enquiry is lost too. Open again.
-6. Enquiries → Meena Tex → Make quotation: saving also adds Meena Tex to your customers.
-7. QT-2627-0004 goes to Bengaluru: IGST instead of CGST + SGST. QT-2627-0003 is expired: look at the buyer's page.
-8. Settings → WhatsApp messages: change the text, watch the preview, try to save it without `{link}` (refused).
-9. As Sales: the same, without Settings. As Accounts: look and open the PDF only. As Supervisor: no Quotes at all.
+To open a buyer's link on a phone in the same Wi-Fi, set `APP_URL` to this computer's address, e.g. `http://192.168.1.5:3000`, open the
+app at that address too, and build again.
 
-To open a link on your phone, set `APP_URL` in `.env` to this computer's Wi-Fi address, e.g. `http://192.168.1.5:3000`, and
-use `npm run build` and `npm start`.
+### On your Android phone, over USB
+The app can be put on a phone's home screen only from an https address, or from "localhost". Chrome can lend the phone this computer's
+"localhost" through a cable:
 
-## Try step 7 (Orders)
-Run `npm run seed:reset` first: it adds 8 orders, dated from today.
-1. As the owner on a phone: Orders. SO-2627-0004 is late and stands first. Try the chips and search for `0457` (a PO number).
-2. Quotes → QT-2627-0008 (Kongu School Uniforms) → **Make order**. Save without a day (refused), pick "In 2 weeks", save. Its
-   enquiry is won and its follow-up is closed. Go back: the quotation now leads to the order.
-3. On that order: Start work, Mark as ready. **Other step** goes back or skips one.
-4. **Record advance**: tap 50%, UPI, save. Then try more than what is left (refused). Cancel the receipt with the small button beside it.
-5. **Cancel order** with a reason. The quotation stays won and offers Make order again.
-6. As the Supervisor: no price anywhere. New order → Dheeran Exports, two items, a delivery date, save.
-7. As the owner: chip **Rates to check** → open that order. The last rate stands next to each item. "Rates are right", or
-   "Change the rates".
-8. QT-2627-0001 has expired: Make order says so and still takes its prices.
-9. Customers → Annai Garments → Orders tab. Then Delete: refused, because an order is open.
-10. As Sales: make an order from a quotation, then look for the buttons to change it (there are none). As Accounts: record an
-    advance, but don't move the order.
+1. On the phone: Settings → About phone → tap **Build number** seven times. Then Settings → Developer options → **USB debugging** on.
+2. On the computer: `npm run build`, then `npm start`.
+3. Connect the cable, and allow USB debugging when the phone asks.
+4. In Chrome on the computer open `chrome://inspect/#devices` → **Port forwarding** → `3000` to `localhost:3000` → **Enable**.
+5. In Chrome on the phone open `http://localhost:3000`, log in, then menu → **Put the app on your phone**.
 
-## Try step 8 (Invoices)
-Run `npm run seed:reset` first: it adds 12 invoices and 3 old bills, dated from today. Since step 9 some of them are paid.
-1. As the owner on a phone: Invoices. The oldest due stands first. Try the chips and search for `Annai`.
-2. INV-2627-0012 (Sakthi Sports Wear) isn't given yet. **Change** it, then **Print or PDF** → Print 3 copies. Now it can't be changed.
-3. Orders → SO-2627-0004 (Annai Garments): two invoices are there and 150 polo shirts are open. **Bill the rest**, type 160 (a
-   warning), save.
-4. On that invoice: **Cancel invoice** with a reason, then **Make again**. The new one has the next number.
-5. INV-2627-0002 → **Send again**: read the message, copy its link and open it in a private window. That is what the buyer sees.
-6. INV-2627-0004 is IGST (Bengaluru); 0002 is late; 0005 is cancelled; 0011 was paid by its advance.
-7. SO-2627-0004 → **Cancel order**: not possible while it has invoices. Customers → Annai Garments → Delete: refused as well.
-8. Customers → Dheeran Exports → **Old dues** → add one without a number.
-9. Customers → Import from Excel: the template has three more columns for old dues. Fill in two rows, check the total, import, undo.
-10. As Accounts: make an invoice, and look for the button to cancel one (there is none). As Sales: a customer shows "To receive",
-    but no invoices. As the Supervisor: nothing about invoices.
+An iPhone can't do this. It needs the server.
 
-## Try step 9 (Payments & Money to receive)
-Run `npm run seed:reset` first: it adds 8 payments and 2 reminders, dated from today.
-1. As the owner on a phone: Money. ₹4,49,916.00 to receive, ₹2,55,831.00 of it overdue. Tap a part of the ages, then **Overdue**.
-2. **Payment** at Bhavani Textiles: type `100000`. INV-2627-0001 closes, the rest goes on 0009. Choose how it was paid, save.
-3. On that receipt: **Choose bills**, untick 0001, save. Everything is on 0009 now.
-4. **Payment** at Dheeran Exports: `84672`. The app asks what the missing ₹1,728 is. Tap **TDS**, save: the old bill is closed.
-5. **Cancel receipt** with a reason, then **Record again**: the form is filled in.
-6. Velan Stores: `20000` for a bill of ₹18,300. ₹1,700 stays as an advance.
-7. **Remind** at Kongu School Uniforms: read the text, switch to Tamil and back. **Open WhatsApp** needs a real number
-   (`DEMO_WHATSAPP_NUMBER`). Afterwards: customer → Payments → **See what the buyer sees**.
-8. Settings → Bank & UPI: the QR code of your UPI ID and the ₹1 link. Put in your own UPI ID and try both with two or three
-   UPI apps before the first real reminder goes out.
-9. INV-2627-0007 was paid less TDS: **Cancel invoice** says which receipt has to be cancelled first.
-10. As Accounts: a discount needs a note. As Sales: what customers owe is in the customer list, but no payments. As the
-    Supervisor: no amounts at all.
+---
+
+## On a server
+
+This guide starts with an empty server and takes about an hour. Replace `crm.example.com` with your own address everywhere.
+
+You need:
+- a server with **Ubuntu 24.04**, an Intel or AMD processor (Chrome for the PDFs doesn't run on ARM), at least **2 GB memory** and 25 GB disk
+- the **automatic backup** of the server's provider, switched on: a backup on the same server is gone when the server is gone
+- a domain name, with an `A` record for `crm.example.com` that points to the server's IP address
+
+### 1. A login of its own
+Log in as `root` and create the user the app runs under. It gets the key you log in with:
+
+```bash
+adduser pettagam
+usermod -aG sudo pettagam
+rsync -a --chown=pettagam:pettagam ~/.ssh /home/pettagam
+```
+
+Open a **second** window and check that `ssh pettagam@crm.example.com` works without the password. Only then close the door for
+`root` and for passwords. Everything from here on is done as `pettagam`:
+
+```bash
+printf 'PermitRootLogin no\nPasswordAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-pettagam.conf
+sudo systemctl restart ssh
+```
+
+### 2. Firewall, time and memory
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80,443/tcp
+sudo ufw enable
+sudo timedatectl set-timezone Asia/Kolkata
+```
+
+Building the app needs about 1.6 GB of free memory. With 2 or 4 GB in the server, add 2 GB on the disk:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### 3. Programs
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git curl nginx mariadb-server certbot python3-certbot-nginx
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt install -y nodejs
+sudo npm install -g pm2
+curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt install -y ./google-chrome-stable_current_amd64.deb
+```
+
+### 4. Database
+Make a password with `openssl rand -hex 24`, open MariaDB with `sudo mariadb`, and run:
+
+```sql
+CREATE DATABASE pettagam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'pettagam'@'localhost' IDENTIFIED BY 'the-password';
+GRANT ALL PRIVILEGES ON pettagam.* TO 'pettagam'@'localhost';
+```
+
+### 5. The app
+```bash
+mkdir -p ~/pettagam/shared
+git clone https://github.com/ANISH-351/Pettagam.git ~/pettagam/source
+cp ~/pettagam/source/.env.example ~/pettagam/shared/.env
+chmod 600 ~/pettagam/shared/.env
+nano ~/pettagam/shared/.env
+```
+
+In that file:
+
+| Line | Value |
+|---|---|
+| `DATABASE_URL` | with the password from step 4 |
+| `SHADOW_DATABASE_URL` | delete this line |
+| `SESSION_SECRET` | from `openssl rand -base64 48` |
+| `APP_URL` | `https://crm.example.com` |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | from `openssl rand -base64 32`. Take away the `#` in front |
+
+Then build and start it. This is also the command for every update:
+
+```bash
+bash ~/pettagam/source/scripts/update-server.sh
+```
+
+It ends with "Done. Version … is running." Now let PM2 start the app again after a restart of the server. `pm2 startup` prints one line
+that begins with `sudo`: copy it, run it, then save.
+
+```bash
+pm2 startup
+pm2 save
+pm2 install pm2-logrotate
+```
+
+### 6. The address, with https
+```bash
+sudo cp ~/pettagam/source/deploy/nginx.conf /etc/nginx/sites-available/pettagam
+sudo sed -i 's/crm.example.com/YOUR.ADDRESS.HERE/' /etc/nginx/sites-available/pettagam
+sudo ln -s /etc/nginx/sites-available/pettagam /etc/nginx/sites-enabled/pettagam
+sudo rm /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d crm.example.com
+```
+
+certbot asks for an email address, gets the certificate from Let's Encrypt, and renews it by itself. `sudo certbot renew --dry-run`
+checks that.
+
+### 7. A backup every night
+`crontab -e`, and at the end of the file:
+
+```
+30 1 * * * cd $HOME/pettagam/current && npm run --silent backup >> $HOME/pettagam/backup.log 2>&1
+```
+
+### 8. The first company
+```bash
+cd ~/pettagam/current && npm run company:create
+```
+
+Give the owner their mobile number and the temporary password. They choose their own at the first login.
+
+### 9. Check
+- `https://crm.example.com` opens the login, and `http://…` leads there too.
+- Log in, make a quotation, open its PDF, open its link on a phone without Wi-Fi.
+- On the phone: menu → **Put the app on your phone**.
+- `cd ~/pettagam/current && npm run backup` shows a size and the number of entries.
+- `sudo reboot`. After a minute the app is there again.
+- `sudo ss -tlnp`: only 22, 80 and 443 stand on `0.0.0.0` or `[::]`. The app (3000) and the database (3306) stand on `127.0.0.1`.
+- Tomorrow: a new file in `~/pettagam-backups`.
+
+If something doesn't work: `pm2 logs pettagam` shows what the app says, `~/pettagam/update.log` the last updates, and
+`/var/log/nginx/error.log` what Nginx says.
+
+---
+
+## Updates
+Push the new version to GitHub, then on the server:
+
+```bash
+bash ~/pettagam/source/scripts/update-server.sh
+```
+
+It builds the new version beside the running one, saves a backup, brings the database up to date and switches. That takes some minutes,
+but the app is away for a few seconds only. Until the switch, nothing changes for anybody: if a step fails, the old version keeps running.
+If the new version doesn't answer after the switch, the old one is started again. Whoever has a form open can still save it.
+
+- Something in `.env` changed: `bash ~/pettagam/source/scripts/update-server.sh --again`
+- Ubuntu's own updates, now and then: `sudo apt update && sudo apt upgrade`, and `sudo reboot` when it asks for it
+
+## Backups
+**The first copy is the automatic backup of your server's provider.** Switch it on when you rent the server. It is the only one that
+helps when the whole server is lost, and it contains the copies below too.
+
+`npm run backup` saves the whole database, logos included, in one compressed file. The files are in `~/pettagam-backups` (or in
+`BACKUP_DIR` from `.env`), and only the user the app runs under can read them. Kept are the last 14 days, and the first copy of each
+month for a year. Each file is read again after it is written; only then are old ones deleted.
+
+**Look once a month** at `~/pettagam/backup.log` and at the newest file: a backup that failed doesn't tell you by itself.
+
+### Bringing one back
+This sets back **everything, for all companies on that server**, to the time of the backup.
+
+```bash
+pm2 stop pettagam
+cd ~/pettagam/current && npm run restore
+pm2 start pettagam
+```
+
+It lists the backups, shows what is in the one you choose, saves the present state first, and waits for you to type `yes`. On your own
+computer stop `npm start` or `npm run dev` instead of using `pm2`.
+
+On a new server: do steps 1 to 6 above, copy the file there, then `npm run restore -- /path/to/the-file.sql.gz`.
+
+---
 
 ## Commands
 | Command | What it does |
@@ -193,3 +299,4 @@ Run `npm run seed:reset` first: it adds 8 payments and 2 reminders, dated from t
 | `npm run db:studio` | browse the database |
 | `npm run seed`, `npm run seed:reset` | demo data |
 | `npm run company:create` | new company with its owner |
+| `npm run backup`, `npm run restore` | save the database, bring it back |

@@ -1,7 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { setLanguageAction } from "@/features/auth/actions";
 import { locales, type AppLocale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ const LABEL_KEY = { en: "EN", ta: "TA" } as const;
 export function LanguageToggle({ className }: { className?: string }) {
   const locale = useLocale() as AppLocale;
   const t = useTranslations("languages");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
 
   return (
     <div
@@ -30,7 +30,7 @@ export function LanguageToggle({ className }: { className?: string }) {
             aria-pressed={selected}
             disabled={pending}
             onClick={() => {
-              if (!selected) startTransition(() => setLanguageAction(option));
+              if (!selected) call(() => setLanguageAction(option));
             }}
             className={cn(
               "h-10 min-w-11 rounded-full px-3 text-sm font-medium transition-colors",

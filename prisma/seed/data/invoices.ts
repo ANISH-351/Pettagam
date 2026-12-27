@@ -128,5 +128,5 @@ export type DemoOldBill = { customer: string; number?: string; amount: string; d
 export const DEMO_OLD_BILLS: DemoOldBill[] = [
   { customer: "Dheeran Exports", number: "318", amount: "86400.00", daysAgo: 165, enteredDaysAgo: 42 },
   { customer: "Kongu School Uniforms", number: "341", amount: "52750.00", daysAgo: 110, enteredDaysAgo: 28 },
-  { customer: "Velan Stores", amount: "18300.00", daysAgo: 80, enteredDaysAgo: 1 },
+  { customer: "Velan Stores", amount: "18300.00", daysAgo: 80, enteredDaysAgo: 9 },
 ];

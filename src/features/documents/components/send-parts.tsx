@@ -140,11 +140,18 @@ export function OpenWhatsApp() {
  * opens one tab.
  */
 export function useNewTabForm(onDone: () => void) {
+  const t = useTranslations("connection");
   const router = useRouter();
   const opened = useRef(false);
   return (event: React.FormEvent) => {
     if (opened.current) {
       event.preventDefault();
+      return;
+    }
+    if (!navigator.onLine) {
+      // The new tab would only say the same, and the changed text would be gone with the panel.
+      event.preventDefault();
+      toast.error(t("button.offline"));
       return;
     }
     opened.current = true;

@@ -1,21 +1,28 @@
-import type { InvoiceKind, InvoiceStatus } from "@/generated/prisma/enums";
+import type { InvoiceKind, InvoiceStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { daysBetween } from "@/lib/dates";
-import { toDec, type MoneyValue } from "@/lib/money";
+import { D, toDec, type Dec, type MoneyValue } from "@/lib/money";
 
-// Where an invoice stands (plans/08-invoices.md, Q1 and §3), used by the server actions and the screens.
+// Where an invoice stands (plans/08-invoices.md, Q1 and §3), used by the server actions and the screens. One that is
+// closed by a cheque the bank hasn't paid yet isn't "paid" (plans/10-cheques.md, default 23).
 
-export type InvoiceState = "CANCELLED" | "PAID" | "OVERDUE" | "PART_PAID" | "UNPAID";
+export type InvoiceState = "CANCELLED" | "PAID" | "CHEQUE" | "OVERDUE" | "PART_PAID" | "UNPAID";
 
-type Standing = { status: InvoiceStatus; amountPaid: MoneyValue; balanceDue: MoneyValue; dueDate: Date };
+/** What stands on an invoice; at least the part that is pending. */
+type OnIt = { allocations: readonly { amount: MoneyValue; payment: { status: PaymentStatus } }[] };
+type Standing = OnIt & { status: InvoiceStatus; amountPaid: MoneyValue; balanceDue: MoneyValue; dueDate: Date };
+
+/** How much of what is paid came by cheques that haven't cleared. */
+export const byCheque = ({ allocations }: OnIt): Dec =>
+  allocations.reduce((sum, { amount, payment }) => (payment.status === "PENDING" ? sum.plus(toDec(amount)) : sum), new D(0));
 
 /** Days past the due date with money still open; 0 = not overdue. On the day itself it isn't. */
-export function daysOverdue({ status, balanceDue, dueDate }: Omit<Standing, "amountPaid">, today: Date): number {
+export function daysOverdue({ status, balanceDue, dueDate }: Omit<Standing, "amountPaid" | "allocations">, today: Date): number {
   return status === "CANCELLED" || toDec(balanceDue).lessThanOrEqualTo(0) ? 0 : Math.max(0, daysBetween(dueDate, today));
 }
 
 export function invoiceState(invoice: Standing, today: Date): InvoiceState {
   if (invoice.status === "CANCELLED") return "CANCELLED";
-  if (toDec(invoice.balanceDue).lessThanOrEqualTo(0)) return "PAID";
+  if (toDec(invoice.balanceDue).lessThanOrEqualTo(0)) return byCheque(invoice).isZero() ? "PAID" : "CHEQUE";
   if (daysOverdue(invoice, today) > 0) return "OVERDUE";
   return toDec(invoice.amountPaid).isZero() ? "UNPAID" : "PART_PAID";
 }

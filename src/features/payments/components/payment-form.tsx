@@ -2,7 +2,7 @@
 
 import { startTransition, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Loader2, TriangleAlert } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChoiceButtons } from "@/components/shared/choice-buttons";
 import { FormBanner, FormField, FormSection, describedBy } from "@/components/shared/form-field";
@@ -12,6 +12,8 @@ import { useUnsavedGuard } from "@/components/shared/use-unsaved-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ChequeFields } from "@/features/cheques/components/cheque-fields";
+import type { ChequeValues } from "@/features/cheques/schemas";
 import { CustomerPicker } from "@/features/documents/components/customer-picker";
 import { nextOnEnter, SaveBar, sendByHand, useFreshStart, type FreshForm } from "@/features/documents/components/document-form";
 import type { DocCustomer } from "@/features/documents/queries";
@@ -22,8 +24,9 @@ import { customerBillsAction, recordPaymentAction, type PaymentFormData } from "
 import { workOut } from "../allocate";
 import { paymentHref } from "../list-url";
 import type { BillOption, CustomerBills } from "../queries";
-import { ADVANCE_MODES, PAYMENT_NOTE_MAX, REFERENCE_MAX, type PAYMENT_FIELDS } from "../schemas";
+import { PAYMENT_MODES, PAYMENT_NOTE_MAX, REFERENCE_MAX, type PAYMENT_FIELDS } from "../schemas";
 import { badAmount, BillPicker, billsJson, toTicked, type BillPick } from "./bill-picker";
+import { DoubtsBox } from "./doubts-box";
 
 /** What the form starts from. */
 export type PaymentStart = {
@@ -36,7 +39,7 @@ export type PaymentStart = {
   /** The bills of the cancelled receipt that is recorded again. */
   ticked: string[] | null;
   again: string | null;
-  values: Record<(typeof PAYMENT_FIELDS)[number], string>;
+  values: Record<(typeof PAYMENT_FIELDS)[number], string> & ChequeValues;
 };
 
 type FormProps = {
@@ -45,6 +48,10 @@ type FormProps = {
   today: string;
   /** Accounts say why a discount was given. */
   discountNeedsNote: boolean;
+  /** Banks typed before. */
+  banks: string[];
+  /** "YYYY-MM-DD": no cheque is dated later than this. */
+  lastChequeDate: string;
 };
 
 export function PaymentForm({ start, ...props }: FormProps) {
@@ -53,9 +60,6 @@ export function PaymentForm({ start, ...props }: FormProps) {
 }
 
 const IDLE: FormState<PaymentFormData> = { status: "idle" };
-
-/** Not crypto.randomUUID(): that one only works on https. */
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** The bill the payment was started from comes first, then the oldest. */
 const inSequence = (bills: BillOption[], first: string | null) => [
@@ -67,6 +71,8 @@ function Form({
   start,
   today,
   discountNeedsNote,
+  banks,
+  lastChequeDate,
   dirty,
   finished,
   onTouched,
@@ -75,6 +81,7 @@ function Form({
 }: Omit<FormProps, "start"> & FreshForm<PaymentStart>) {
   const t = useTranslations("payments");
   const td = useTranslations("documents");
+  const tq = useTranslations("cheques");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
   const router = useRouter();
@@ -82,12 +89,14 @@ function Form({
   const { state, formAction, pending, formRef } = useFormAction(recordPaymentAction, IDLE, {
     onSuccess: ({ data }) => {
       onFinished();
-      if (data?.id) router.replace(paymentHref(data.id));
+      if (data?.id) router.replace(paymentHref(data.id, { saved: true }));
     },
   });
   const saving = pending || finished;
   useUnsavedGuard(dirty && !saving, t("leaveQuestion"), onLeave);
-  const once = useRef<string | null>(null);
+
+  const [mode, setMode] = useState(start.values.mode);
+  const byCheque = mode === "CHEQUE";
 
   // ── Amounts ──
   const [amount, setAmount] = useState(start.values.amount);
@@ -170,8 +179,6 @@ function Form({
       onSubmit={(event) => {
         if (saving || blocked || loading) return event.preventDefault();
         sendByHand(event, formAction, (data) => {
-          once.current ??= newKey();
-          data.set("once", once.current);
           if (data.get("anyway")) for (const { key } of doubts) data.append("confirmed", key);
         });
       }}
@@ -225,13 +232,24 @@ function Form({
           id={fid("mode")}
           name="mode"
           label={t("mode")}
-          choices={ADVANCE_MODES.map((mode) => ({ value: mode, label: t(`modes.${mode}`) }))}
+          choices={PAYMENT_MODES.map((one) => ({ value: one, label: t(`modes.${one}`) }))}
           defaultValue={start.values.mode}
           error={errors.mode}
+          onChoose={setMode}
         />
+        {byCheque && (
+          <ChequeFields
+            fid={fid}
+            values={start.values}
+            errors={errors}
+            hints={money?.cheques ?? null}
+            banks={banks}
+            lastDate={lastChequeDate}
+          />
+        )}
         {/* Side by side when both labels fit; in Tamil on a phone they don't. */}
         <div className="flex flex-wrap gap-4 *:flex-1 *:basis-32">
-          <FormField id={fid("paymentDate")} label={t("date")} error={errors.paymentDate}>
+          <FormField id={fid("paymentDate")} label={byCheque ? tq("receivedOn") : t("date")} error={errors.paymentDate}>
             <Input
               id={fid("paymentDate")}
               type="date"
@@ -242,17 +260,19 @@ function Form({
               aria-describedby={describedBy(fid("paymentDate"), undefined, errors.paymentDate)}
             />
           </FormField>
-          <FormField id={fid("reference")} label={t("reference")} optionalLabel={tc("optional")} error={errors.reference}>
-            <Input
-              id={fid("reference")}
-              name="reference"
-              defaultValue={start.values.reference}
-              maxLength={REFERENCE_MAX}
-              autoComplete="off"
-              aria-invalid={!!errors.reference}
-              aria-describedby={describedBy(fid("reference"), undefined, errors.reference)}
-            />
-          </FormField>
+          {!byCheque && (
+            <FormField id={fid("reference")} label={t("reference")} optionalLabel={tc("optional")} error={errors.reference}>
+              <Input
+                id={fid("reference")}
+                name="reference"
+                defaultValue={start.values.reference}
+                maxLength={REFERENCE_MAX}
+                autoComplete="off"
+                aria-invalid={!!errors.reference}
+                aria-describedby={describedBy(fid("reference"), undefined, errors.reference)}
+              />
+            </FormField>
+          )}
         </div>
       </FormSection>
 
@@ -378,22 +398,7 @@ function Form({
         </FormField>
       </FormSection>
 
-      {doubts.length > 0 && (
-        <div role="alert" className="grid gap-3 rounded-xl bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-600/30">
-          <p className="flex items-center gap-2 font-medium">
-            <TriangleAlert className="size-5 shrink-0 text-amber-700" aria-hidden />
-            {t("doubts.title")}
-          </p>
-          <ul className="grid gap-2 text-sm wrap-anywhere">
-            {doubts.map(({ key, text }) => (
-              <li key={key}>{text}</li>
-            ))}
-          </ul>
-          <Button type="submit" name="anyway" value="1" variant="outline" className="justify-self-start bg-white" disabled={saving}>
-            {t("doubts.saveAnyway")}
-          </Button>
-        </div>
-      )}
+      <DoubtsBox doubts={doubts} saving={saving} button={{ name: "anyway", value: "1" }} />
       {blocked && (
         <p role="alert" className="text-sm text-destructive">
           {te("formHasErrors")}

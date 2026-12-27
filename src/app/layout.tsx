@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Tamil } from "next/font/google";
+import { THEME_COLOR } from "@/features/install/metadata";
 import en from "../../messages/en.json";
 import "./globals.css";
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1e3a8a",
+  themeColor: THEME_COLOR,
 };
 
 // The root layout stays static: it reads no cookies. The signed-in and login layouts below it

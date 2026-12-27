@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { diffFields, logActivity } from "@/server/activity-log";
 import { getActionContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
+import { onceId, savedAlready } from "@/server/once";
 import { invoiceLabel } from "./label";
 import { oldBill } from "./old-bill";
 import { dueDateFor, getInvoice } from "./queries";
@@ -47,7 +48,10 @@ export async function saveOldDueAction(_previous: FormState, formData: FormData)
   if (customer.deletedAt) return errorState(t("problems.customerDeleted"), { values: raw });
   const company = await docCompany(db, user.companyId);
 
+  const newId = target ? undefined : onceId(user, formData);
   const number = await moneyTransaction(ctx, async (tx) => {
+    const before = newId ? await tx.invoice.findUnique({ where: { id: newId }, select: { number: true } }) : null;
+    if (before) return { savedAlready: before.number };
     const used = await tx.invoice.findMany({
       where: { kind: "OPENING_BALANCE", number: { startsWith: "OLD-" } },
       select: { number: true },
@@ -75,7 +79,7 @@ export async function saveOldDueAction(_previous: FormState, formData: FormData)
       return number;
     }
     const created = await tx.invoice.create({
-      data: { ...bill, companyId: user.companyId, customerId: customer.id, language: company.docLanguage, createdById: user.id },
+      data: { ...bill, id: newId, companyId: user.companyId, customerId: customer.id, language: company.docLanguage, createdById: user.id },
       select: { id: true },
     });
     await logActivity(tx, {
@@ -89,6 +93,7 @@ export async function saveOldDueAction(_previous: FormState, formData: FormData)
     return number;
   });
 
+  if (number !== null && typeof number === "object") return savedAlready(number.savedAlready);
   refresh();
   return number === null
     ? errorState(t("problems.changedMeanwhile"), { values: raw })

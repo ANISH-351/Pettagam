@@ -13,13 +13,13 @@ export const MESSAGE_MAX = 1500;
  */
 export async function sendWhatsApp(
   tx: ScopedTx,
-  message: { to: string; text: string },
+  message: { /** Null: WhatsApp asks for the chat, and we don't know which it was. */ to: string | null; text: string },
   about: Omit<ActivityEntry, "action" | "meta"> & { /** A payment reminder stands apart in the history. */ action?: "reminder" },
 ): Promise<string> {
   await logActivity(tx, {
     ...about,
     action: about.action ?? "whatsapp",
-    changes: { sentTo: [null, message.to], ...about.changes },
+    changes: { ...(message.to ? { sentTo: [null, message.to] } : {}), ...about.changes },
     meta: { message: message.text },
   });
   return whatsappLink(message.to, message.text);

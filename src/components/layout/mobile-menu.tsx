@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { KeyRound, LogOut, Menu } from "lucide-react";
+import { KeyRound, LogOut, Menu, Smartphone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useLogout } from "@/features/auth/components/logout-button";
+import { NOT_IN_APP } from "@/features/install/not-in-app";
 import type { Role } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 import { NavCount } from "./nav-count";
-import { bottomNavFor, isActivePath, navFor, type NavCounts } from "./nav-items";
+import { bottomNavFor, countLabel, isActivePath, navFor, type NavCounts } from "./nav-items";
 import { Avatar } from "./user-menu";
 
 /** Phones: every screen the role allows (beyond the bottom bar), plus account actions. */
@@ -32,7 +33,8 @@ export function MobileMenu({ name, role, counts }: { name: string; role: Role; c
   const items = navFor(role);
   // A number on an item that isn't in the bottom bar would only be seen with the menu open.
   const inBottomBar = new Set<string>(bottomNavFor(role).map((item) => item.key));
-  const outOfSight = items.reduce((sum, { key }) => sum + (inBottomBar.has(key) ? 0 : (counts[key] ?? 0)), 0);
+  const hidden = items.flatMap(({ key }) => (counts[key] && !inBottomBar.has(key) ? [{ key, count: counts[key] }] : []));
+  const outOfSight = hidden.reduce((sum, { count }) => sum + count, 0);
 
   const rowClass =
     "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors";
@@ -45,7 +47,7 @@ export function MobileMenu({ name, role, counts }: { name: string; role: Role; c
             variant="ghost"
             size="icon"
             className="relative"
-            aria-label={[t("nav.more"), ...(outOfSight > 0 ? [t("nav.followUpsDue", { count: outOfSight })] : [])].join(", ")}
+            aria-label={[t("nav.more"), ...hidden.map(({ key, count }) => t(`nav.${countLabel(key)}`, { count }))].join(", ")}
           />
         }
       >
@@ -78,7 +80,7 @@ export function MobileMenu({ name, role, counts }: { name: string; role: Role; c
                       <span className="min-w-0 flex-1 truncate text-left">{t(`nav.${item.key}`)}</span>
                       <NavCount
                         count={counts[item.key] ?? 0}
-                        label={t("nav.followUpsDue", { count: counts[item.key] ?? 0 })}
+                        label={t(`nav.${countLabel(item.key)}`, { count: counts[item.key] ?? 0 })}
                       />
                     </SheetClose>
                   ) : (
@@ -99,6 +101,10 @@ export function MobileMenu({ name, role, counts }: { name: string; role: Role; c
         </nav>
 
         <div className="space-y-0.5 border-t p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+          <SheetClose nativeButton={false} render={<Link href="/install" />} className={cn(rowClass, "hover:bg-muted", NOT_IN_APP)}>
+            <Smartphone className="size-5 shrink-0" aria-hidden />
+            {t("install.menu")}
+          </SheetClose>
           <SheetClose nativeButton={false} render={<Link href="/change-password" />} className={cn(rowClass, "hover:bg-muted")}>
             <KeyRound className="size-5 shrink-0" aria-hidden />
             {t("auth.changePassword.title")}

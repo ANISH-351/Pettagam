@@ -28,7 +28,7 @@ import { invoiceLabel } from "@/features/invoices/label";
 import { invoicesHref, newInvoiceHref, oldDuesHref, returnView } from "@/features/invoices/list-url";
 import { getInvoice } from "@/features/invoices/queries";
 import { SEND_PROBLEMS } from "@/features/invoices/send";
-import { canChange, daysOverdue, deductedBy, fromEarlierMonth } from "@/features/invoices/status";
+import { byCheque, canChange, daysOverdue, deductedBy, fromEarlierMonth } from "@/features/invoices/status";
 import { messageTexts } from "@/features/messages/queries";
 import { buyerHas } from "@/features/money/ageing";
 import { RemindButton, RemindPanel } from "@/features/money/components/remind-panel";
@@ -71,6 +71,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const mayChange = canManage && canChange(invoice) && !deduction;
   const canCancel = can(user.role, "invoices.cancel") && !cancelled;
   const paid = toDec(invoice.amountPaid);
+  const onCheque = byCheque(invoice);
   const late = daysOverdue(invoice, today) > 0;
   const mayPay = can(user.role, "payments.manage") && !deleted && !cancelled && !toDec(invoice.balanceDue).isZero();
   const made = formatDay(invoice.createdAt);
@@ -145,7 +146,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           <div className={cn(late && "text-red-700")}>
             <p className="text-lg font-semibold tabular-nums">
               {toDec(invoice.balanceDue).isZero()
-                ? t("invoices.allPaid")
+                ? t(onCheque.isZero() ? "invoices.allPaid" : "invoices.chequePending")
                 : t("invoices.toReceive", { amount: formatMoney(invoice.balanceDue) })}
             </p>
             {!toDec(invoice.balanceDue).isZero() && (
@@ -154,6 +155,9 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                   ? t("invoices.wasDue", { date: formatDate(invoice.dueDate) })
                   : t("invoices.dueBy", { date: formatDate(invoice.dueDate) })}
               </p>
+            )}
+            {!onCheque.isZero() && (
+              <p className="text-sm text-muted-foreground tabular-nums">{t("invoices.byCheque", { amount: formatMoney(onCheque) })}</p>
             )}
           </div>
 

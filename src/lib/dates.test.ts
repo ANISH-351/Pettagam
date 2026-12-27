@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  addMonths,
+  startOfMonth,
   daysBetween,
   financialYear,
   financialYearLabel,
@@ -69,6 +71,15 @@ describe("financial year", () => {
 describe("day maths", () => {
   it("adds days across month ends", () => {
     expect(toISODate(addDays(day("2026-12-30"), 5))).toBe("2027-01-04");
+  });
+
+  it("adds months, and stays in a shorter one", () => {
+    expect(toISODate(addMonths(day("2026-12-26"), 3))).toBe("2027-03-26");
+    expect(toISODate(addMonths(day("2026-11-30"), 3))).toBe("2027-02-28");
+    expect(toISODate(addMonths(day("2027-11-30"), 3))).toBe("2028-02-29");
+    expect(toISODate(addMonths(day("2026-05-31"), -3))).toBe("2026-02-28");
+    expect(toISODate(addMonths(day("2026-01-15"), -1))).toBe("2025-12-15");
+    expect(toISODate(startOfMonth(day("2026-12-31")))).toBe("2026-12-01");
   });
 
   it("counts days between dates", () => {

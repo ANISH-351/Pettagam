@@ -3,20 +3,23 @@
 //   npm run seed          adds the demo company (does nothing if it is already there)
 //   npm run seed:reset    deletes the demo company's data, then adds it again
 //
-// Only the demo company is ever touched: other companies' data is left alone.
-// More demo data (payments, cheques …) arrives with each module. To try the Excel imports, use
-// sample-customers.xlsx and sample-items.xlsx in prisma/seed/files/.
+// Only the demo company is ever touched: other companies' data is left alone. All days count from the day it is
+// loaded. To try the Excel imports, use sample-customers.xlsx and sample-items.xlsx in prisma/seed/files/.
 
-import { hashPassword } from "../../src/server/auth/password-core";
+import { readFileSync } from "node:fs";
+import { generateTempPassword, hashPassword } from "../../src/server/auth/password-core";
 import { addDays, todayIST } from "../../src/lib/dates";
 import { normalizeIndianMobile } from "../../src/lib/phone";
 import { createPrismaClient, type RawPrismaClient } from "../../src/server/prisma-client";
+import { at } from "./at";
 import { DEMO_CUSTOMERS } from "./data/customers";
 import { DEMO_ENQUIRIES } from "./data/enquiries";
 import { DEMO_FOLLOW_UPS } from "./data/follow-ups";
 import { DEMO_ITEMS } from "./data/items";
+import { createDemoCheques } from "./cheques";
 import { createDemoInvoices } from "./invoices";
 import { createDemoPayments } from "./payments";
+import { createDemoOlder } from "./older";
 import { createDemoOrders } from "./orders";
 import { createDemoQuotations } from "./quotations";
 
@@ -27,7 +30,9 @@ try {
 }
 
 const DEMO_COMPANY_ID = "demo-sri-valli-knit";
+/** Everybody can read this one on GitHub, so a real server gets one of its own. */
 const DEMO_PASSWORD = "demo1234";
+const onServer = () => (process.env.APP_URL ?? "").startsWith("https://");
 
 const DEMO_USERS = [
   { id: "demo-user-owner", name: "Senthil Kumar", phone: "+919000000001", role: "OWNER", language: "EN" },
@@ -68,8 +73,9 @@ async function deleteDemoCompany(db: RawPrismaClient) {
   ]);
 }
 
-async function createDemoCompany(db: RawPrismaClient) {
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+async function createDemoCompany(db: RawPrismaClient, password: string) {
+  const passwordHash = await hashPassword(password);
+  const logo = new Uint8Array(readFileSync(new URL("./files/demo-logo.png", import.meta.url))); // made up, like the name
   const [owner] = DEMO_USERS;
 
   await db.$transaction(async (tx) => {
@@ -106,6 +112,8 @@ async function createDemoCompany(db: RawPrismaClient) {
           "Payment within the credit days shown above.\nGoods once sold will not be taken back.\nSubject to Tiruppur jurisdiction.",
       },
     });
+
+    await tx.companyLogo.create({ data: { companyId: DEMO_COMPANY_ID, data: logo, mimeType: "image/png" } });
 
     for (const user of DEMO_USERS) {
       await tx.user.create({
@@ -224,9 +232,6 @@ async function createDemoEnquiries(db: RawPrismaClient): Promise<number> {
     where: { companyId: DEMO_COMPANY_ID },
     select: { id: true, name: true, phone: true },
   });
-  // Today's enquiry came a moment ago: never "in the future", also just after midnight.
-  const at = (daysAgo: number, step = 0) => new Date(daysBefore(daysAgo).getTime() - (daysAgo === 0 ? 0 : (9 - step) * 60_000));
-
   const rows = DEMO_ENQUIRIES.map((enquiry, i) => {
     const customer = enquiry.customer ? customers.find((row) => row.name === enquiry.customer) : undefined;
     if (enquiry.customer && !customer) throw new Error(`No demo customer called ${enquiry.customer}.`);
@@ -300,8 +305,6 @@ async function createDemoFollowUps(db: RawPrismaClient): Promise<number> {
     if (!row) throw new Error(`No demo customer or enquiry called ${name}.`);
     return row.id;
   };
-  // Noted a little after the enquiry or customer itself, and never in the future.
-  const at = (daysAgo: number) => new Date(daysBefore(daysAgo).getTime() - (daysAgo === 0 ? 0 : 5 * 60_000));
   const today = todayIST();
 
   const rows = DEMO_FOLLOW_UPS.map((followUp, i) => {
@@ -318,10 +321,10 @@ async function createDemoFollowUps(db: RawPrismaClient): Promise<number> {
         dueDate: addDays(today, followUp.dueIn),
         status: done ? ("DONE" as const) : ("OPEN" as const),
         outcome: done?.outcome ?? null,
-        doneAt: done ? at(done.daysAgo) : null,
+        doneAt: done ? at(done.daysAgo, 4) : null,
         assignedToId: followUp.by,
         createdById: followUp.by,
-        createdAt: at(followUp.notedDaysAgo),
+        createdAt: at(followUp.notedDaysAgo, 4), // a little after the enquiry or customer itself
       },
     };
   });
@@ -376,22 +379,26 @@ async function main() {
       await deleteDemoCompany(db);
       console.log("Deleted the old demo data.");
     }
-    await createDemoCompany(db);
+    const password = onServer() ? generateTempPassword() : DEMO_PASSWORD;
+    await createDemoCompany(db, password);
     const customers = await createDemoCustomers(db);
     const items = await createDemoItems(db);
     const enquiries = await createDemoEnquiries(db);
     const followUps = await createDemoFollowUps(db);
     const quotations = await createDemoQuotations(db, DEMO_COMPANY_ID);
+    const older = await createDemoOlder(db, DEMO_COMPANY_ID);
     const orders = await createDemoOrders(db, DEMO_COMPANY_ID);
     const invoices = await createDemoInvoices(db, DEMO_COMPANY_ID);
     const payments = await createDemoPayments(db, DEMO_COMPANY_ID);
+    const cheques = await createDemoCheques(db, DEMO_COMPANY_ID);
 
     console.log("\nDemo company: Sri Valli Knit Fashions (Tiruppur)");
-    console.log(`Password for every demo login: ${DEMO_PASSWORD}\n`);
+    console.log(`Password for every demo login: ${password}`);
+    console.log(onServer() ? "It is shown only this once: note it down.\n" : "");
     for (const user of DEMO_USERS) {
       console.log(`  ${user.role.padEnd(10)} ${user.name.padEnd(18)} mobile ${user.phone.slice(3)}`);
     }
-    console.log(`\n${customers.count} demo customers, ${items} demo items, ${enquiries} demo enquiries, ${followUps} demo follow-ups, ${quotations} demo quotations, ${orders} demo orders, ${invoices} demo bills, ${payments} demo payments.`);
+    console.log(`\n${customers.count} demo customers, ${items} demo items, ${enquiries} demo enquiries, ${followUps} demo follow-ups, ${quotations} demo quotations, ${orders} demo orders, ${invoices + older} demo bills, ${payments + older} demo payments, ${cheques} demo cheques.`);
     if (!customers.whatsapp) {
       console.log("Their WhatsApp button uses made-up numbers: put your own in DEMO_WHATSAPP_NUMBER (.env) before a demo.");
     }

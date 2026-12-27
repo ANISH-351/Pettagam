@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { FormBanner, FormField, describedBy } from "@/components/shared/form-field";
 import { SubmitButton } from "@/components/shared/submit-button";
+import { troubleOf } from "@/components/shared/trouble";
 import { useFieldIds } from "@/components/shared/use-form";
 import { Input } from "@/components/ui/input";
 import { loginAction, type LoginState } from "../actions";
@@ -11,9 +12,15 @@ import { PasswordInput } from "./password-input";
 
 export function LoginForm({ next }: { next?: string }) {
   const t = useTranslations("auth.login");
+  const tc = useTranslations("connection");
   const fid = useFieldIds();
   const [state, formAction, pending] = useActionState<LoginState, FormData>(async (previous, formData) => {
-    const result = await loginAction(previous, formData);
+    let result: LoginState;
+    try {
+      result = await loginAction(previous, formData);
+    } catch (error) {
+      return { identifier: String(formData.get("identifier") ?? ""), error: tc(`button.${troubleOf(error)}`) };
+    }
     // A full page load, not an in-app move: nothing from before the login (another person's
     // pages, the typed password) stays in the browser.
     if (result.redirectTo) window.location.replace(result.redirectTo);

@@ -1,11 +1,11 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { refresh } from "next/cache";
 import { getTranslations } from "next-intl/server";
+import { CHEQUE_FIELDS, chequeSchema, type ChequeData } from "@/features/cheques/schemas";
 import { docCompany } from "@/features/documents/queries";
 import { person } from "@/features/documents/save";
-import { formatDate, toISODate, todayIST } from "@/lib/dates";
+import { formatDate, parseISODate, toISODate, todayIST } from "@/lib/dates";
 import { readForm, type FormState } from "@/lib/forms";
 import { D, formatMoney, type Dec } from "@/lib/money";
 import { can } from "@/lib/permissions";
@@ -13,6 +13,7 @@ import { logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
 import { takeNextNumber } from "@/server/numbering";
+import { onceId, savedAlready } from "@/server/once";
 import { advanceOf, counts } from "./advance";
 import { shareProblem, type ShareProblem } from "./allocate";
 import { doubtKey, doubtsAbout, type Doubt } from "./doubts";
@@ -27,8 +28,44 @@ const errorState = <D = undefined>(message: string, extra?: Partial<FormState<D>
   ...extra,
 });
 
+/**
+ * What the form says about the cheque, when that is how they paid. It is checked together with the rest, so all
+ * errors show at once.
+ */
+async function readCheque(mode: string, paymentDate: string, formData: FormData) {
+  const raw = readForm(formData, CHEQUE_FIELDS);
+  if (mode !== "CHEQUE") return { raw: {}, cheque: null, errors: {} };
+  const parsed = chequeSchema(todayIST(), parseISODate(paymentDate)).safeParse(raw);
+  return parsed.success
+    ? { raw, cheque: parsed.data, errors: {} }
+    : { raw, cheque: null, errors: await translatedFieldErrors(parsed.error) };
+}
+
+/** A cheque is money once the bank has paid it; until then the receipt is pending (plans/10-cheques.md). */
+const received = (paymentDate: Date, cheque: ChequeData | null, owner: { companyId: string; customerId: string; amount: Dec }) =>
+  cheque
+    ? {
+        status: "PENDING" as const,
+        clearedOn: null,
+        reference: null,
+        cheque: { create: { ...cheque, ...owner, amount: owner.amount.toFixed(2) } },
+      }
+    : { status: "CLEARED" as const, clearedOn: paymentDate };
+
+const chequeChanges = (cheque: ChequeData | null): Changes =>
+  cheque
+    ? {
+        chequeNumber: [null, cheque.chequeNumber],
+        bankName: [null, cheque.bankName],
+        chequeDate: [null, toISODate(cheque.chequeDate)],
+      }
+    : {};
+
 /** Money received for an order before there is a bill: a receipt of its own, linked to the order. */
-export async function recordAdvanceAction(_previous: FormState, formData: FormData): Promise<FormState> {
+export async function recordAdvanceAction(
+  _previous: FormState<PaymentFormData>,
+  formData: FormData,
+): Promise<FormState<PaymentFormData>> {
   const te = await getTranslations("errors");
   const t = await getTranslations("payments");
   const to = await getTranslations("orders");
@@ -36,16 +73,21 @@ export async function recordAdvanceAction(_previous: FormState, formData: FormDa
   if (!ctx) return errorState(te("noPermission"));
   const { db, user } = ctx;
 
-  const raw = readForm(formData, ADVANCE_FIELDS);
-  const parsed = advanceSchema(todayIST()).safeParse(raw);
-  if (!parsed.success) {
-    return errorState(te("formHasErrors"), { fieldErrors: await translatedFieldErrors(parsed.error), values: raw });
-  }
+  const typed = readForm(formData, ADVANCE_FIELDS);
+  const { cheque, errors, ...ofCheque } = await readCheque(typed.mode, typed.paymentDate, formData);
+  const raw = { ...typed, ...ofCheque.raw };
+  const parsed = advanceSchema(todayIST()).safeParse(typed);
+  const fieldErrors = { ...(parsed.success ? {} : await translatedFieldErrors(parsed.error)), ...errors };
+  if (!parsed.success || Object.keys(fieldErrors).length > 0) return errorState(te("formHasErrors"), { fieldErrors, values: raw });
   const { amount, paymentDate, ...rest } = parsed.data;
+  const confirmed = formData.getAll("confirmed").map(String);
   const { orderId } = readForm(formData, ["orderId"]);
   const company = await docCompany(db, user.companyId);
+  const id = onceId(user, formData);
 
   const result = await moneyTransaction(ctx, async (tx) => {
+    const there = id ? await tx.payment.findUnique({ where: { id }, select: { number: true } }) : null;
+    if (there) return { savedAlready: there.number };
     // The order is locked while its open amount is looked at: two receipts at the same moment can't
     // both take the same rest. Reading comes after the lock, or it would show an older state.
     await tx.$queryRaw`SELECT id FROM \`Order\` WHERE id = ${orderId} AND companyId = ${user.companyId} FOR UPDATE`;
@@ -65,21 +107,27 @@ export async function recordAdvanceAction(_previous: FormState, formData: FormDa
     if (order.status === "CANCELLED") return { problem: "cancelled" as const };
     const { left } = advanceOf(order.grandTotal, order.advances);
     if (amount.greaterThan(left)) return { left: left.toFixed(2) };
+    // Only whether this cheque is in the app already; the rest shows on the order.
+    const about = { customerId: order.customer.id, amount, paymentDate, mode: rest.mode, reference: null, cheque };
+    const doubts = cheque
+      ? (await doubtsAbout(tx, about, new Map())).filter((doubt) => doubt.kind === "sameCheque" && !confirmed.includes(doubtKey(doubt)))
+      : [];
+    if (doubts.length > 0) return { doubts };
 
     const number = await takeNextNumber(tx, user.companyId, "RECEIPT", company.receiptPrefix, paymentDate);
     const payment = await tx.payment.create({
       data: {
+        id,
         companyId: user.companyId,
         number,
         customerId: order.customer.id,
         orderId: order.id,
         paymentDate,
-        clearedOn: paymentDate,
         amount: amount.toFixed(2),
         unallocated: amount.toFixed(2), // until an invoice takes it (settle.ts)
-        status: "CLEARED",
         createdById: user.id,
         ...rest,
+        ...received(paymentDate, cheque, { companyId: user.companyId, customerId: order.customer.id, amount }),
       },
       select: { id: true },
     });
@@ -94,7 +142,8 @@ export async function recordAdvanceAction(_previous: FormState, formData: FormDa
         amount: [null, amount.toFixed(2)],
         paymentDate: [null, toISODate(paymentDate)],
         mode: [null, rest.mode],
-        ...(rest.reference ? { reference: [null, rest.reference] } : {}),
+        ...chequeChanges(cheque),
+        ...(rest.reference && !cheque ? { reference: [null, rest.reference] } : {}),
         ...(rest.note ? { notes: [null, rest.note] } : {}),
       },
     });
@@ -102,6 +151,7 @@ export async function recordAdvanceAction(_previous: FormState, formData: FormDa
     return { number, paid };
   });
 
+  if (result.savedAlready !== undefined) return savedAlready(result.savedAlready);
   if (result.number !== undefined) {
     refresh();
     const message = t("recorded", { number: result.number, amount: formatMoney(amount) });
@@ -109,6 +159,9 @@ export async function recordAdvanceAction(_previous: FormState, formData: FormDa
       status: "success",
       message: result.paid.length > 0 ? `${message} · ${t("wentTo", { invoices: result.paid.join(", ") })}` : message,
     };
+  }
+  if (result.doubts !== undefined) {
+    return errorState(t("doubts.title"), { values: raw, data: { doubts: await doubtTexts(result.doubts, null, cheque) } });
   }
   if (result.problem !== undefined) {
     refresh();
@@ -135,13 +188,6 @@ export type PaymentFormData = {
   doubts?: { key: string; text: string }[];
 };
 
-/**
- * The form makes up a key when it is opened. The receipt's id follows from it, so a double tap, or the same
- * form sent again over a bad connection, finds the receipt that is there already.
- */
-const receiptId = ({ companyId, id }: { companyId: string; id: string }, once: string) =>
-  `r${createHash("sha256").update(`${companyId}:${id}:${once}`).digest("hex").slice(0, 24)}`;
-
 const moneyChanges = (values: Record<string, Dec>): Changes =>
   Object.fromEntries(Object.entries(values).flatMap(([field, amount]) => (amount.isZero() ? [] : [[field, [null, amount.toFixed(2)]]])));
 
@@ -156,29 +202,33 @@ export async function recordPaymentAction(
   if (!ctx) return errorState(te("noPermission"));
   const { db, user } = ctx;
 
-  const raw = readForm(formData, PAYMENT_FIELDS);
-  const { customerId, bills: json, once, again } = readForm(formData, ["customerId", "bills", "once", "again"]);
-  const parsed = paymentSchema(todayIST(), { freeDiscount: can(user.role, "payments.freeDiscount") }).safeParse(raw);
+  const typed = readForm(formData, PAYMENT_FIELDS);
+  const { cheque, errors, ...ofCheque } = await readCheque(typed.mode, typed.paymentDate, formData);
+  const raw = { ...typed, ...ofCheque.raw };
+  const { customerId, bills: json, again } = readForm(formData, ["customerId", "bills", "again"]);
+  const parsed = paymentSchema(todayIST(), { freeDiscount: can(user.role, "payments.freeDiscount") }).safeParse(typed);
   const fieldErrors = {
     ...(parsed.success ? {} : await translatedFieldErrors(parsed.error)),
+    ...errors,
     ...(customerId ? {} : { customerId: te("required") }),
   };
-  if (!parsed.success || !customerId) return errorState(te("formHasErrors"), { fieldErrors, values: raw });
+  if (!parsed.success || Object.keys(fieldErrors).length > 0) return errorState(te("formHasErrors"), { fieldErrors, values: raw });
   const { amount, tdsAmount, discountAmount, paymentDate, ...rest } = parsed.data;
   const shares = readBills(json);
-  if (!shares || !/^[\w-]{16,64}$/.test(once)) return errorState(te("generic"), { values: raw });
+  const id = onceId(user, formData);
+  if (!shares || !id) return errorState(te("generic"), { values: raw });
   const confirmed = formData.getAll("confirmed").map(String);
 
   const company = await docCompany(db, user.companyId);
-  const id = receiptId(user, once);
 
   type Result =
     | { saved: string; paid: string[]; advance: Dec }
+    | { savedAlready: string }
     | { problem: "customerDeleted" | "billsChanged" | "deductionWithoutBill" }
     | { doubts: Doubt[] };
   const result = await moneyTransaction(ctx, async (tx): Promise<Result> => {
-    const there = await tx.payment.findUnique({ where: { id }, select: { number: true, unallocated: true } });
-    if (there) return { saved: there.number, paid: [], advance: new D(0) };
+    const there = await tx.payment.findUnique({ where: { id }, select: { number: true } });
+    if (there) return { savedAlready: there.number };
 
     const customer = await tx.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, deletedAt: true } });
     if (!customer || customer.deletedAt) return { problem: "customerDeleted" };
@@ -194,7 +244,7 @@ export async function recordPaymentAction(
     );
     if (problem) return { problem: problem === "deductionWithoutBill" ? problem : "billsChanged" };
 
-    const payment = { customerId, amount, paymentDate, mode: rest.mode, reference: rest.reference };
+    const payment = { customerId, amount, paymentDate, mode: rest.mode, reference: cheque ? null : rest.reference, cheque };
     const doubts = (await doubtsAbout(tx, payment, shares)).filter((doubt) => !confirmed.includes(doubtKey(doubt)));
     if (doubts.length > 0) return { doubts };
 
@@ -209,16 +259,15 @@ export async function recordPaymentAction(
         number,
         customerId,
         paymentDate,
-        clearedOn: paymentDate,
         amount: amount.toFixed(2),
         tdsAmount: tdsAmount.toFixed(2),
         discountAmount: discountAmount.toFixed(2),
         // Everything there is to put on bills; setBills() takes off what they get. TDS and discount are
         // on bills completely (shareProblem), so what stays here is money.
         unallocated: amount.plus(tdsAmount).plus(discountAmount).toFixed(2),
-        status: "CLEARED",
         createdById: user.id,
         ...rest,
+        ...received(paymentDate, cheque, { companyId: user.companyId, customerId, amount }),
       },
     });
     const paid = await setBills(tx, person(ctx), { id, number }, shares);
@@ -233,7 +282,8 @@ export async function recordPaymentAction(
         ...moneyChanges({ tdsAmount, discountAmount }),
         paymentDate: [null, toISODate(paymentDate)],
         mode: [null, rest.mode],
-        ...(rest.reference ? { reference: [null, rest.reference] } : {}),
+        ...chequeChanges(cheque),
+        ...(rest.reference && !cheque ? { reference: [null, rest.reference] } : {}),
         ...(rest.note ? { notes: [null, rest.note] } : {}),
         ...paid,
         ...(replaced ? { insteadOf: [null, replaced.number] } : {}),
@@ -247,8 +297,9 @@ export async function recordPaymentAction(
     };
   });
 
+  if ("savedAlready" in result) return savedAlready(result.savedAlready, { id });
   if ("doubts" in result) {
-    return errorState(t("doubts.title"), { values: raw, data: { doubts: await doubtTexts(result.doubts, rest.reference) } });
+    return errorState(t("doubts.title"), { values: raw, data: { doubts: await doubtTexts(result.doubts, rest.reference, cheque) } });
   }
   refresh();
   if ("problem" in result) return errorState(t(`problems.${result.problem}`), { values: raw });
@@ -256,14 +307,14 @@ export async function recordPaymentAction(
     status: "success",
     message: [
       t("recorded", { number: result.saved, amount: formatMoney(amount) }),
-      ...(result.paid.length > 0 ? [t("closed", { bills: result.paid.join(", ") })] : []),
+      ...(result.paid.length > 0 ? [t(cheque ? "closedByCheque" : "closed", { bills: result.paid.join(", ") })] : []),
       ...(result.advance.isZero() ? [] : [t("staysAdvance", { amount: formatMoney(result.advance) })]),
     ].join(" · "),
     data: { id },
   };
 }
 
-async function doubtTexts(doubts: Doubt[], reference: string | null) {
+async function doubtTexts(doubts: Doubt[], reference: string | null, cheque: ChequeData | null) {
   const t = await getTranslations("payments.doubts");
   return doubts.map((doubt) => {
     const amount = formatMoney(doubt.amount);
@@ -278,6 +329,7 @@ async function doubtTexts(doubts: Doubt[], reference: string | null) {
               date: "date" in doubt ? formatDate(doubt.date) : "",
               amount,
               reference: reference ?? "",
+              cheque: cheque?.chequeNumber ?? "",
             });
     return { key: doubtKey(doubt), text };
   });
@@ -296,7 +348,7 @@ export async function chooseBillsAction(_previous: FormState, formData: FormData
   const result = await moneyTransaction(ctx, async (tx): Promise<{ number: string } | { problem: ShareProblem | "changedMeanwhile" | "notFound" }> => {
     const payment = await getPayment(tx, id);
     if (!payment) return { problem: "notFound" };
-    if (payment.status !== "CLEARED" || payment.updatedAt.toISOString() !== stamp) return { problem: "changedMeanwhile" };
+    if (!counts(payment) || payment.updatedAt.toISOString() !== stamp) return { problem: "changedMeanwhile" };
     const bills = await billsForPayment(tx, payment);
     const problem = shareProblem(
       { amount: payment.amount, tds: payment.tdsAmount, discount: payment.discountAmount },

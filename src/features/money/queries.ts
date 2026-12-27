@@ -4,6 +4,7 @@ import { daysBetween, toISODate } from "@/lib/dates";
 import { D, toDec, type Dec, type MoneyValue } from "@/lib/money";
 import { phoneDigits } from "@/lib/phone";
 import type { ScopedDb } from "@/server/tenant";
+import { IT_COUNTS } from "../payments/advance";
 import { AGES, ageStarts, type Age } from "./ageing";
 import type { MoneyView } from "./list-url";
 
@@ -91,6 +92,28 @@ export type DebtorRow = Debtor & {
   advance: Dec;
 };
 
+const sum = (rows: Debtor[], of: (row: Debtor) => Dec) => rows.reduce((total, row) => total.plus(of(row)), ZERO);
+
+const totalsOf = (all: Debtor[]): MoneyTotals => ({
+  customers: all.length,
+  total: sum(all, (row) => row.total),
+  overdue: sum(all, (row) => row.overdue),
+  late: all.filter((row) => !row.overdue.isZero()).length,
+  ages: Object.fromEntries(AGES.map((age) => [age, sum(all, (row) => row.ages[age])])) as Record<Age, Dec>,
+});
+
+/** For Home and the daily summary: the sums of the Money screen, and who owes the most that is overdue (plans/11-dashboard.md, Q1). */
+export async function moneyAtAGlance(
+  db: ScopedDb,
+  companyId: string,
+  today: Date,
+  take = 0,
+): Promise<{ totals: MoneyTotals; overdue: Debtor[] }> {
+  const all = await debtors(db, companyId, today); // the longest overdue first: that settles a tie
+  const overdue = all.filter((row) => !row.overdue.isZero()).toSorted((a, b) => b.overdue.comparedTo(a.overdue));
+  return { totals: totalsOf(all), overdue: overdue.slice(0, take) };
+}
+
 /** `totals` are of everybody, whatever the list is filtered by. */
 export async function moneyToReceive(
   db: ScopedDb,
@@ -99,14 +122,7 @@ export async function moneyToReceive(
   today: Date,
 ): Promise<{ rows: DebtorRow[]; found: number; foundTotal: Dec; totals: MoneyTotals; page: number; pages: number }> {
   const all = await debtors(db, companyId, today);
-  const sum = (rows: Debtor[], of: (row: Debtor) => Dec) => rows.reduce((total, row) => total.plus(of(row)), ZERO);
-  const totals: MoneyTotals = {
-    customers: all.length,
-    total: sum(all, (row) => row.total),
-    overdue: sum(all, (row) => row.overdue),
-    late: all.filter((row) => !row.overdue.isZero()).length,
-    ages: Object.fromEntries(AGES.map((age) => [age, sum(all, (row) => row.ages[age])])) as Record<Age, Dec>,
-  };
+  const totals = totalsOf(all);
 
   const recently = view.show === "reminded" ? await remindedSince(db, daysAgo(REMINDED_DAYS)) : null;
   const text = view.q.toLocaleLowerCase();
@@ -160,7 +176,8 @@ export async function lastReminders(db: ScopedDb, customerIds: string[]): Promis
   return new Map(rows.flatMap(({ entityId, _max }) => (_max.createdAt ? [[entityId, _max.createdAt] as const] : [])));
 }
 
-const RECEIVED = { status: { notIn: ["CANCELLED", "BOUNCED"] } } satisfies Prisma.PaymentWhereInput;
+/** Cheques only once they have cleared: the others stand beside it. */
+const RECEIVED = { status: "CLEARED" } satisfies Prisma.PaymentWhereInput;
 
 /** The last day each customer paid something, and how much on that day. */
 export async function lastPayments(db: ScopedDb, customerIds: string[]): Promise<Map<string, { date: Date; amount: Dec }>> {
@@ -185,7 +202,7 @@ async function advances(db: ScopedDb, customerIds: string[]): Promise<Map<string
   if (customerIds.length === 0) return new Map();
   const rows = await db.payment.groupBy({
     by: ["customerId"],
-    where: { customerId: { in: customerIds }, status: "CLEARED", unallocated: { gt: 0 } },
+    where: { customerId: { in: customerIds }, ...IT_COUNTS, unallocated: { gt: 0 } },
     _sum: { unallocated: true },
   });
   return new Map(rows.map(({ customerId, _sum }) => [customerId, toDec(_sum.unallocated)]));

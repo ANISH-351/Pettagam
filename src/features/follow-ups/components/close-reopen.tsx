@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2, RotateCcw, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { BottomPanel, PANEL_FORM, PanelBody, PanelFooter } from "@/components/sh
 import { FormBanner, FormField, describedBy } from "@/components/shared/form-field";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFieldIds, useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { IDLE } from "@/lib/forms";
@@ -67,14 +68,14 @@ function NotNeededForm({ id, onDone }: { id: string; onDone: () => void }) {
 /** "Open again": undoes Done or Not needed. */
 export function ReopenButton({ id }: { id: string }) {
   const t = useTranslations("followUps");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       type="button"
       variant="outline"
       disabled={pending}
       onClick={() =>
-        startTransition(async () => {
+        call(async () => {
           const result = await reopenFollowUpAction(id);
           if (result.status === "success") toast.success(result.message);
           else toast.error(result.message);

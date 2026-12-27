@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Info, TriangleAlert } from "lucide-react";
@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { FormBanner, FormField, FormSection, describedBy } from "@/components/shared/form-field";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFieldIds, useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -83,7 +84,7 @@ export function ItemForm({
   // What is typed now, and what the name check found, since the last answer of the server.
   const [typed, setTyped] = useState<{ after: unknown; values: ItemValues } | null>(null);
   const [nameCheck, setNameCheck] = useState<{ after: unknown; item: SameNameItem | null } | null>(null);
-  const [, startCheck] = useTransition();
+  const [, startCheck] = useServerCall({ quiet: true }); // the server checks it again on saving
 
   const values = (state.status === "error" && state.values ? state.values : saved) as ItemValues;
   const errors = state.fieldErrors ?? {};

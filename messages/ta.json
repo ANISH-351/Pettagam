@@ -64,6 +64,7 @@
     "account": "என் கணக்கு",
     "customersAndEnquiries": "வாடிக்கையாளர், enquiry",
     "followUpsDue": "{count, plural, other {# follow-up}} பாக்கி",
+    "chequesDue": "{count, plural, other {# cheque}} bank-ல் போடலாம்",
     "quotesAndFollowUps": "Quotation, follow-up"
   },
   "bottomNav": {
@@ -188,7 +189,10 @@
     "afterNextInvoice": "Invoice {number}-ன் தேதி {date}. அன்று அல்லது அதற்கு முன் ஒரு நாளைத் தேர்ந்தெடுங்கள்.",
     "yearTooOld": "இது {years} வருடத்துக்கு மேல் பழையது. வருடத்தைச் சரிபாருங்கள்.",
     "invalidDay": "தேதியை இப்படி எழுதுங்கள்: 31-12-2026.",
-    "discountNote": "Discount ஏன் என்று எழுதுங்கள்."
+    "discountNote": "Discount ஏன் என்று எழுதுங்கள்.",
+    "chequeNumber": "Cheque எண்ணில் 6 இலக்கம் இருக்க வேண்டும்.",
+    "dayNotBefore": "{date} அல்லது அதற்குப் பிறகு ஒரு நாள் போடுங்கள்.",
+    "chequeTooOld": "இந்த cheque-ஐ bank {date} வரை மட்டுமே எடுக்கும்."
   },
   "noAccess": {
     "title": "இந்தப் பக்கத்தைத் திறக்க உங்களுக்கு அனுமதி இல்லை",
@@ -201,6 +205,50 @@
     "retry": "மீண்டும் முயற்சி செய்",
     "home": "முகப்புக்குச் செல்"
   },
+  "connection": {
+    "form": {
+      "offline": "Internet இல்லை. நீங்கள் type செய்தது இங்கேயே இருக்கிறது. Internet வந்ததும் மீண்டும் save செய்யுங்கள்.",
+      "failed": "App-லிருந்து பதில் வரவில்லை. நீங்கள் type செய்தது இங்கேயே இருக்கிறது. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.",
+      "updated": "App புதுப்பிக்கப்பட்டுள்ளது. இந்த form-ஐ இனி save செய்ய முடியாது. தேவையானதை copy செய்துகொண்டு, பக்கத்தை மீண்டும் திறக்கவும்."
+    },
+    "button": {
+      "offline": "Internet இல்லை. Internet வந்ததும் மீண்டும் முயற்சிக்கவும்.",
+      "failed": "App-லிருந்து பதில் வரவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.",
+      "updated": "App புதுப்பிக்கப்பட்டுள்ளது. பக்கத்தை மீண்டும் திறக்கவும்."
+    },
+    "savedAlready": "{number} ஏற்கனவே சேமிக்கப்பட்டது. ஒருமுறை சரிபாருங்கள்.",
+    "savedAlreadyNoNumber": "இது ஏற்கனவே சேமிக்கப்பட்டது.",
+    "bar": "Internet இல்லை",
+    "stillLoggedIn": "Internet இல்லை. நீங்கள் இன்னும் login-ல் இருக்கிறீர்கள். Internet வந்ததும் மீண்டும் logout செய்யுங்கள்."
+  },
+  "offline": {
+    "title": "Internet இணைப்பு இல்லை",
+    "text": "Pettagam-ஐத் திறக்க முடியவில்லை. உங்கள் phone-ல் internet இருக்கிறதா என்று பாருங்கள். Internet வந்ததும் இந்தப் பக்கம் தானாகவே தொடரும்.",
+    "retry": "மீண்டும் முயற்சி செய்",
+    "sent": "Pettagam-ஐத் திறக்க முடியவில்லை. இந்த window-வை மூடிவிட்டு, internet வந்ததும் app-ல் மீண்டும் முயற்சிக்கவும்."
+  },
+  "install": {
+    "menu": "App-ஐ phone-ல் வைக்க",
+    "title": "App-ஐ உங்கள் phone-ல் வைக்க",
+    "text": "மற்ற app போலவே Pettagam-ம் home screen-ல் தனி icon-உடன் திறக்கும்.",
+    "button": "Home screen-ல் வை",
+    "buttonComputer": "இந்த computer-ல் install செய்",
+    "done": "Pettagam இப்போது உங்கள் home screen-ல் இருக்கிறது.",
+    "alreadyTitle": "நீங்கள் ஏற்கனவே app-ல் தான் இருக்கிறீர்கள்",
+    "alreadyText": "வேறு எதுவும் செய்ய வேண்டியதில்லை.",
+    "android": {
+      "step1": "Chrome-ல் வலது மேல் பக்கம் உள்ள ⋮ -ஐத் தொடுங்கள்.",
+      "step2": "“Add to Home screen” அல்லது “Install app” என்பதைத் தொடுங்கள்.",
+      "step3": "“Install” என்பதைத் தொடுங்கள். Icon உங்கள் home screen-ல் வந்துவிடும்."
+    },
+    "iphone": {
+      "step1": "Safari-ல் Share button-ஐத் தொடுங்கள். அது தெரியவில்லை என்றால் முதலில் ⋯ -ஐத் தொடுங்கள்.",
+      "step2": "கீழே நகர்த்தி “Add to Home Screen” என்பதைத் தொடுங்கள்.",
+      "step3": "“Add” என்பதைத் தொடுங்கள். Home screen-லிருந்து Pettagam-ஐத் திறந்து, அங்கே ஒருமுறை login செய்யுங்கள்."
+    },
+    "scan": "உங்கள் phone camera-வை இந்த code-க்கு நேராகக் காட்டுங்கள், அல்லது கீழே உள்ள முகவரியை phone browser-ல் type செய்யுங்கள். Login செய்த பிறகு menu-ல் “App-ஐ phone-ல் வைக்க” இருக்கும்.",
+    "codeLabel": "App முகவரி உள்ள code"
+  },
   "notFound": {
     "title": "பக்கம் கிடைக்கவில்லை",
     "text": "இந்தப் பக்கம் இல்லை, அல்லது வேறு இடத்துக்கு மாற்றப்பட்டது.",
@@ -208,10 +256,80 @@
   },
   "home": {
     "greeting": "வணக்கம், {name}",
-    "roleLine": "{company}-ல் {role} ஆக உள்நுழைந்துள்ளீர்கள்.",
-    "dashboardSoon": "உங்கள் தினசரி கணக்கு (வர வேண்டிய பணம், order, follow-up) இங்கே வரும்.",
-    "quickLinks": "விரைவு இணைப்புகள்",
-    "changePasswordText": "உங்களுக்கு மட்டும் தெரிந்த password-ஐ வையுங்கள்."
+    "cards": {
+      "overdue": "நாள் கடந்தது",
+      "received": "இந்த மாதம் வந்த பணம்",
+      "orders": "நடப்பு order",
+      "lateOrders": "தாமதம்",
+      "weekOrders": "இந்த வாரம்",
+      "followUps": "இன்றைய follow-up",
+      "quotes": "பதில் வராத quotation",
+      "enquiries": "புதிய enquiry",
+      "cheques": "இந்த வார cheque"
+    },
+    "notes": {
+      "late": "{count} தாமதம்",
+      "overdue": "{count} தாமதம்",
+      "expired": "{count} காலம் முடிந்தது",
+      "toBank": "{count, plural, other {இன்று # bank-ல் போடலாம்}}"
+    },
+    "lists": {
+      "overdue": "அதிகம் பாக்கி உள்ள 5 customer",
+      "followUps": "Follow-up செய்ய வேண்டியவை",
+      "orders": "இந்த வாரம் அனுப்ப வேண்டிய order",
+      "cheques": "இந்த வாரம் bank-ல் போட வேண்டிய cheque"
+    },
+    "seeAll": "எல்லாம் பார்",
+    "seeAllOf": "எல்லாம் பார்: {list}",
+    "none": {
+      "overdue": "யாருக்கும் நாள் கடந்த பாக்கி இல்லை.",
+      "followUps": "இன்று follow-up எதுவும் இல்லை.",
+      "orders": "இந்த வாரம் அனுப்ப வேண்டிய order இல்லை."
+    },
+    "chart": {
+      "title": "வந்த பணம், கடைசி 6 மாதம்",
+      "units": {
+        "crore": "₹ கோடியில்",
+        "lakh": "₹ லட்சத்தில்",
+        "thousand": "₹ ஆயிரத்தில்",
+        "rupee": "₹"
+      },
+      "ofMonth": "{month}: {amount}",
+      "soFar": "{month}, இன்று வரை: {amount}",
+      "months": {
+        "1": "ஜன",
+        "2": "பிப்",
+        "3": "மார்",
+        "4": "ஏப்",
+        "5": "மே",
+        "6": "ஜூன்",
+        "7": "ஜூலை",
+        "8": "ஆக",
+        "9": "செப்",
+        "10": "அக்",
+        "11": "நவ",
+        "12": "டிச"
+      }
+    },
+    "setup": {
+      "title": "முதலில் செய்ய வேண்டியவை",
+      "text": "{all}-ல் {done} முடிந்தது",
+      "hide": "மறை",
+      "hidden": "மறைத்தாயிற்று. எல்லாம் menu-வில் இருக்கும்.",
+      "done": "முடிந்தது",
+      "steps": {
+        "company": "நிறுவன விவரங்களைப் போடுங்கள்",
+        "items": "பொருட்களைச் சேருங்கள்",
+        "customers": "Customer-களை import செய்யுங்கள்",
+        "quotation": "முதல் quotation போடுங்கள்"
+      },
+      "texts": {
+        "company": "Quotation, invoice-க்கு முகவரி, GSTIN, logo",
+        "items": "ஒவ்வொன்றாக, அல்லது Excel-ல் இருந்து மொத்தமாக",
+        "customers": "Excel-ல் இருந்து. ஒவ்வொருவராகவும் வாடிக்கையாளர் பக்கத்தில் சேர்க்கலாம்",
+        "quotation": "Customer-ஐயும் பொருட்களையும் தேர்ந்தெடுங்கள்; GST-ஐ app கணக்கிடும்"
+      }
+    }
   },
   "settings": {
     "title": "Settings",
@@ -309,12 +427,14 @@
       "names": {
         "QUOTATION_SEND": "Quotation அனுப்பும்போது",
         "INVOICE_SEND": "Invoice அனுப்பும்போது",
-        "PAYMENT_REMINDER": "பணம் கேட்டு நினைவூட்டும் போது"
+        "PAYMENT_REMINDER": "பணம் கேட்டு நினைவூட்டும் போது",
+        "DAILY_SUMMARY": "உங்கள் தினசரி சுருக்கம்"
       },
       "text": "{language} செய்தி",
       "insert": "சேர்க்க அழுத்துங்கள்",
       "insertHint": "'{ }' அடைப்புக்குள் இருப்பதை app தானாக நிரப்பும்.",
       "preview": "Customer-க்கு இப்படிப் போகும்",
+      "previewOwn": "உங்களுக்கு இப்படி வரும்",
       "reset": "பழைய வாசகத்துக்குத் திரும்பு",
       "placeholders": {
         "customer_name": "Customer பெயர்",
@@ -326,11 +446,19 @@
         "balance": "பாக்கி",
         "due_date": "கட்ட வேண்டிய நாள்",
         "bills": "எந்த bill-கள்",
-        "upi_link": "“பணம் கட்டும் வழி” link"
+        "upi_link": "“பணம் கட்டும் வழி” link",
+        "date": "தேதி",
+        "enquiries": "புதிய enquiry",
+        "quotes": "அனுப்பிய quotation",
+        "quotes_amount": "Quotation மதிப்பு",
+        "orders": "Order",
+        "orders_amount": "Order மதிப்பு",
+        "received": "வந்த பணம்",
+        "pending": "வர வேண்டிய பணம்",
+        "overdue": "நாள் கடந்தது"
       },
       "noLink": "{placeholder} சேருங்கள், இல்லையென்றால் customer document-ஐத் திறக்க முடியாது.",
       "unknown": "{placeholder} என்பது app-க்குத் தெரியாது. கீழே உள்ள button-களைப் பயன்படுத்துங்கள்.",
-      "later": "தினசரி summary-ன் வாசகம் அந்தப் பகுதியோடு வரும்.",
       "sampleName": "பவானி டெக்ஸ்டைல்ஸ்"
     }
   },
@@ -491,7 +619,8 @@
     },
     "owes": "பாக்கி",
     "toReceive": "வர வேண்டியது",
-    "overdue": "வர வேண்டியது, நாள் கடந்தது உள்ளது"
+    "overdue": "வர வேண்டியது, நாள் கடந்தது உள்ளது",
+    "hasCheques": "{name}-ஐ இப்போது நீக்க முடியாது: cheque {numbers} இன்னும் clear ஆகவில்லை."
   },
   "enquiries": {
     "title": "Enquiry-கள்",
@@ -1025,7 +1154,8 @@
       "messageTemplate": "WhatsApp செய்தி",
       "order": "order",
       "payment": "receipt",
-      "invoice": "invoice"
+      "invoice": "invoice",
+      "summary": "தினசரி சுருக்கம்"
     },
     "sentences": {
       "create": "{who} சேர்த்தார் — {entity}: {label}",
@@ -1057,7 +1187,10 @@
       "rates_checked": "{who} விலைகளைச் சரிபார்த்தார் — {label}",
       "given": "{who} customer-இடம் கொடுத்தார் — {label}",
       "old_due": "{who} பழைய bill சேர்த்தார் — {label}",
-      "reminder": "{who} பணம் கேட்டு நினைவூட்டினார் — {label}"
+      "reminder": "{who} பணம் கேட்டு நினைவூட்டினார் — {label}",
+      "cheque": "{who} மாற்றினார் — cheque, {label}: {status}",
+      "cheque_back": "{who} கடைசி செயலைத் திரும்ப எடுத்தார் — cheque, {label}: {status}",
+      "summarySent": "{who} WhatsApp-ல் அனுப்பினார் — சுருக்கம், {label}"
     },
     "fields": {
       "name": "பெயர்",
@@ -1142,7 +1275,15 @@
       "discountAmount": "Discount",
       "insteadOf": "இதற்குப் பதில்",
       "upiLinks": "Payment link",
-      "bills": "Bill-கள்"
+      "bills": "Bill-கள்",
+      "cheque": "Cheque",
+      "chequeNumber": "Cheque எண்",
+      "chequeDate": "Cheque-ல் உள்ள தேதி",
+      "depositedOn": "Bank-ல் போட்ட தேதி",
+      "clearedOn": "Clear ஆன தேதி",
+      "bouncedOn": "Bounce ஆன தேதி",
+      "bounceReason": "Bounce ஆன காரணம்",
+      "setupHidden": "முதல் படிகளை மறைத்தது"
     },
     "lineQty": "{name}: அளவு",
     "lineRate": "{name}: விலை"
@@ -1494,12 +1635,17 @@
     "paidHint": "நீங்கள் கட்டியது எங்களுக்கு உடனே இங்கே தெரியாது.",
     "tellPaid": "கட்டிவிட்டேன் என்று சொல்",
     "paidStatementText": "வணக்கம், {name} பாக்கி bill-களுக்கு {amount} கட்டிவிட்டேன்.",
-    "paidInvoiceText": "வணக்கம், invoice {number}-க்கு {amount} கட்டிவிட்டேன்."
+    "paidInvoiceText": "வணக்கம், invoice {number}-க்கு {amount} கட்டிவிட்டேன்.",
+    "chequeWaiting": "Cheque வந்தது, bank-ல் clear ஆக வேண்டும்",
+    "chequesTitle": "உங்களிடமிருந்து வந்த cheque-கள்",
+    "chequesText": "இவற்றைக் கணக்கில் சேர்த்துவிட்டோம்; bank-ல் clear ஆக வேண்டும்.",
+    "chequeLine": "Cheque {number}, {bank}, தேதி {date}"
   },
   "messageTemplates": {
     "QUOTATION_SEND": "வணக்கம் {customer_name},\nஎங்கள் quotation {number}, மொத்தம் {amount}. {valid_until} வரை இந்த விலை:\n{link}\nஏதாவது மாற்ற வேண்டும் என்றால் சொல்லுங்கள்.\n{company_name}",
     "INVOICE_SEND": "வணக்கம் {customer_name},\nஎங்கள் invoice {number}, மொத்தம் {amount}. கட்ட வேண்டியது {balance}, {due_date}-க்குள்:\n{link}\nநன்றி.\n{company_name}",
     "PAYMENT_REMINDER": "வணக்கம் {customer_name},\nஒரு சின்ன நினைவூட்டல்: {amount} இன்னும் பாக்கி ({bills}). கட்ட வேண்டிய நாள்: {due_date}.\nBill விவரமும் பணம் கட்டும் வழியும்: {link}\nஏற்கனவே கட்டியிருந்தால் இந்த message-ஐ விட்டுவிடுங்கள்.\nநன்றி.\n{company_name}",
+    "DAILY_SUMMARY": "{company_name}, {date}\nபுதிய enquiry: {enquiries}\nஅனுப்பிய quotation: {quotes} ({quotes_amount})\nOrder: {orders} ({orders_amount})\nவந்த பணம்: {received}\nவர வேண்டிய பணம்: {pending}, அதில் நாள் கடந்தது {overdue}",
     "bills": "{count, plural, one {# bill} other {# bill-கள்}}"
   },
   "orders": {
@@ -1699,11 +1845,13 @@
     "filtersLabel": "காட்டு",
     "chips": {
       "all": "எல்லாம்",
+      "month": "இந்த மாதம்",
       "cash": "பணம்",
       "upi": "UPI",
       "bank": "Bank",
       "advance": "Advance உள்ளவை",
-      "cancelled": "ரத்து"
+      "cancelled": "ரத்து",
+      "cheque": "Cheque"
     },
     "count": "{count, plural, one {# payment} other {# payments}}",
     "sum": "{amount} வந்தது",
@@ -1763,9 +1911,11 @@
       "sameAmount": "{number} ஏற்கனவே உள்ளது: {name}, {amount}, {date}. இது இரண்டாவது payment-ஆ?",
       "sameReference": "Reference {reference} ஏற்கனவே {number}-ல் உள்ளது: {name}, {amount}, {date}.",
       "cashDay": "இதோடு இந்த customer ஒரே நாளில் {amount} பணமாகக் கொடுத்ததாகிறது. ₹2,00,000 முதல் வருமான வரிச் சட்டம் இதைத் தடுக்கலாம். முதலில் உங்கள் accountant-இடம் கேளுங்கள்.",
-      "cashBill": "இதோடு bill {bill}-க்கு {amount} பணமாக வந்ததாகிறது. ₹2,00,000 முதல் வருமான வரிச் சட்டம் இதைத் தடுக்கலாம். முதலில் உங்கள் accountant-இடம் கேளுங்கள்."
+      "cashBill": "இதோடு bill {bill}-க்கு {amount} பணமாக வந்ததாகிறது. ₹2,00,000 முதல் வருமான வரிச் சட்டம் இதைத் தடுக்கலாம். முதலில் உங்கள் accountant-இடம் கேளுங்கள்.",
+      "sameCheque": "இந்த customer, bank-ன் cheque {cheque} ஏற்கனவே உள்ளது: {number}, {amount}, வந்த தேதி {date}."
     },
     "closed": "முடிந்தது: {bills}",
+    "closedByCheque": "Cheque clear ஆனதும் {bills} முடியும்",
     "problems": {
       "customerDeleted": "இந்த customer நீக்கப்பட்டவர். உரிமையாளர் திரும்பக் கொண்டு வரலாம்.",
       "billsChanged": "சேமிக்கவில்லை: bill-கள் இப்போதுதான் மாறின. தொகைகளை மீண்டும் பாருங்கள்.",
@@ -1791,7 +1941,10 @@
     "historyEmpty": "இன்னும் எதுவும் பதிவாகவில்லை.",
     "withTds": "TDS {amount} சேர்த்து",
     "withDiscount": "discount {amount} சேர்த்து",
-    "emptyOfCustomer": "இந்த customer இன்னும் பணம் எதுவும் கொடுக்கவில்லை."
+    "emptyOfCustomer": "இந்த customer இன்னும் பணம் எதுவும் கொடுக்கவில்லை.",
+    "pendingSum": "இன்னும் clear ஆகாத cheque: {amount}",
+    "recordOther": "வேறு payment பதிவு செய்",
+    "billByCheque": "Cheque pending"
   },
   "invoices": {
     "title": "Invoice-கள்",
@@ -1806,7 +1959,8 @@
       "overdue": "நாள் கடந்தவை",
       "paid": "பணம் வந்தவை",
       "cancelled": "ரத்தானவை",
-      "all": "எல்லாம்"
+      "all": "எல்லாம்",
+      "cheque": "Cheque pending"
     },
     "count": "{count, plural, one {# invoice} other {# invoice-கள்}}",
     "toReceive": "வர வேண்டியது {amount}",
@@ -1821,7 +1975,8 @@
       "overdue": "நாள் கடந்த bill எதுவும் இல்லை.",
       "paid": "முழுப் பணம் வந்த invoice இன்னும் இல்லை.",
       "cancelled": "ரத்தான invoice எதுவும் இல்லை.",
-      "all": "இன்னும் invoice இல்லை."
+      "all": "இன்னும் invoice இல்லை.",
+      "cheque": "Cheque clear ஆகக் காத்திருக்கும் bill இல்லை."
     },
     "emptyOfCustomer": "இந்த customer-க்கு இன்னும் invoice இல்லை.",
     "number": "எண்",
@@ -1839,7 +1994,8 @@
       "UNPAID": "பாக்கி",
       "PART_PAID": "பாதி வந்தது",
       "PAID": "பணம் வந்தது",
-      "CANCELLED": "ரத்து"
+      "CANCELLED": "ரத்து",
+      "CHEQUE": "Cheque pending"
     },
     "kept": {
       "DRAFT": "Draft",
@@ -1960,7 +2116,10 @@
       "orderChanged": "சேமிக்கவில்லை: இதற்குள் order மாறிவிட்டது. Order-ஐத் திறந்து மீண்டும் invoice போடுங்கள்.",
       "billedMeanwhile": "சேமிக்கவில்லை: இந்த order-க்கு இப்போதுதான் வேறு ஒருவர் bill போட்டார். Order-ஐத் திறந்து மீதியைப் பாருங்கள்.",
       "hasDeduction": "Receipt {receipt}-ல் உள்ள TDS அல்லது discount இந்த invoice-க்கானது. முதலில் அந்த receipt-ஐ ரத்து செய்யுங்கள்."
-    }
+    },
+    "chequePending": "Cheque clear ஆனால் பாக்கி இல்லை",
+    "byCheque": "{amount} cheque-ஆக வந்தது; இன்னும் clear ஆகவில்லை.",
+    "chequeNumber": "Cheque {number}"
   },
   "money": {
     "title": "வர வேண்டிய பணம்",
@@ -2031,6 +2190,147 @@
       "noMobile": "அனுப்பவில்லை: customer-க்கு மொபைல் எண் இல்லை.",
       "noMessage": "அனுப்பவில்லை: செய்தி காலியாக உள்ளது."
     },
-    "days": "{count, plural, one {# நாள்} other {# நாள்}}"
+    "days": "{count, plural, one {# நாள்} other {# நாள்}}",
+    "cheques": "Clear ஆகாத cheque: {amount}",
+    "chequesInHand": "கையில் {amount}",
+    "chequesAtBank": "Bank-ல் {amount}"
+  },
+  "cheques": {
+    "title": "Cheque-கள்",
+    "description": "வந்த cheque-கள், எப்போது bank-ல் போடலாம்.",
+    "empty": "இன்னும் cheque இல்லை",
+    "emptyText": "Customer cheque கொடுத்தால், payment பதிவில் Cheque என்று போடுங்கள். அது இங்கே வரும்.",
+    "emptySearch": "“{q}”-க்கு எதுவும் கிடைக்கவில்லை.",
+    "emptyChips": {
+      "week": "இந்த வாரம் bank-ல் போட cheque இல்லை.",
+      "hand": "கையில் cheque இல்லை.",
+      "bank": "Bank-ல் cheque எதுவும் இல்லை.",
+      "bounced": "Bounce ஆன cheque இல்லை.",
+      "cleared": "இன்னும் எந்த cheque-ம் clear ஆகவில்லை.",
+      "all": "இன்னும் cheque இல்லை."
+    },
+    "searchLabel": "Cheque தேடு",
+    "searchPlaceholder": "Cheque எண், customer, bank அல்லது receipt",
+    "search": "தேடு",
+    "filtersLabel": "காட்டு",
+    "chips": {
+      "week": "இந்த வாரம்",
+      "hand": "கையில்",
+      "bank": "Bank-ல்",
+      "bounced": "Bounce",
+      "cleared": "Clear ஆனது",
+      "all": "எல்லாம்"
+    },
+    "count": "{count, plural, one {# cheque} other {# cheque-கள்}}",
+    "states": {
+      "RECEIVED": "கையில் உள்ளது",
+      "DEPOSITED": "Bank-ல் போட்டது",
+      "CLEARED": "Clear ஆனது",
+      "BOUNCED": "Bounce ஆனது",
+      "CANCELLED": "ரத்து"
+    },
+    "customer": "Customer",
+    "cheque": "Cheque",
+    "date": "அதில் உள்ள தேதி",
+    "usedFor": "எதற்கு",
+    "amount": "தொகை",
+    "status": "நிலை",
+    "actions": "செயல்கள்",
+    "recordOne": "Cheque பதிவு செய்",
+    "number": "Cheque எண்",
+    "numberHint": "கீழே இடது பக்கம், 6 இலக்கம்",
+    "bank": "Bank",
+    "chequeDate": "Cheque-ல் உள்ள தேதி",
+    "receivedOn": "வந்த தேதி",
+    "bouncedBefore": "கவனம்: இந்த customer-ன் {amount} cheque {number}, {date} அன்று bounce ஆனது.",
+    "another": "இன்னொரு cheque",
+    "fromDay": "{date} முதல் bank-ல் போடலாம்",
+    "validUntil": "{date} வரை செல்லும்",
+    "soonTooOld": "{date} வரை மட்டுமே செல்லும். சீக்கிரம் bank-ல் போடுங்கள்.",
+    "tooOld": "{date}-க்குப் பிறகு செல்லாது. புதிய cheque கேளுங்கள்.",
+    "atBankSince": "{date} முதல் bank-ல்",
+    "clearedOn": "{date} அன்று clear ஆனது",
+    "bouncedOn": "{date} அன்று bounce ஆனது: {reason}",
+    "bouncedEarlier": "ஏற்கனவே {date} அன்று bounce ஆனது: {reason}",
+    "noticeUntil": "{date} வரை legal notice அனுப்பலாம். உங்கள் வக்கீலிடம் கேளுங்கள்.",
+    "stillCounts": "இதன் bill-கள் இப்போதே முடிந்ததாக இருக்கும். Bounce ஆனால் மீண்டும் பாக்கி ஆகும்.",
+    "nextStep": "அடுத்து என்ன?",
+    "steps": {
+      "deposit": "Bank-ல் போட்டாச்சு",
+      "again": "மீண்டும் போடு",
+      "clear": "Clear ஆனது",
+      "bounce": "Bounce ஆனது"
+    },
+    "stepName": "{step}: cheque {number}",
+    "panel": {
+      "deposit": "Bank-ல் போட்டது",
+      "again": "மீண்டும் bank-ல் போடு",
+      "clear": "Cheque clear ஆனது",
+      "bounce": "Cheque bounce ஆனது"
+    },
+    "text": {
+      "deposit": "எந்த நாள் bank-ல் போட்டீர்கள்?",
+      "again": "Cheque மீண்டும் அதன் bill-களில் சேரும். இதற்கான follow-up முடியும்.",
+      "clear": "பணம் உங்கள் account-ல் வந்துவிட்டது.",
+      "bounce": "இதன் bill-கள் மீண்டும் பாக்கி ஆகும். Customer-ஐ அழைக்க இன்று ஒரு follow-up வரும்."
+    },
+    "day": "நாள்",
+    "reason": "ஏன் bounce ஆனது?",
+    "reasons": {
+      "money": "Account-ல் பணம் இல்லை",
+      "signature": "கையெழுத்து சரியில்லை",
+      "stopped": "Payment நிறுத்தப்பட்டது",
+      "closed": "Account மூடப்பட்டது"
+    },
+    "save": {
+      "deposit": "சேமி",
+      "again": "மீண்டும் போடு",
+      "clear": "ஆம், clear ஆனது",
+      "bounce": "ஆம், bounce ஆனது"
+    },
+    "takeBack": "திரும்ப எடு",
+    "takeBackTitle": "கடைசி செயலைத் திரும்ப எடுக்கவா?",
+    "takeBackText": "தவறாகத் தொட்டிருந்தால் மட்டும். History-ல் இரண்டும் இருக்கும்.",
+    "takenBack": "Cheque {number} மீண்டும்: {state} ✓",
+    "done": {
+      "deposit": "Cheque {number} bank-ல் போட்டதாகக் குறிக்கப்பட்டது ✓",
+      "clear": "Cheque {number} clear ஆனது ✓",
+      "bounce": "Cheque {number} bounce ஆனதாகக் குறிக்கப்பட்டது"
+    },
+    "onBillsAgain": "மீண்டும் {bills}-ல் சேர்ந்தது",
+    "followUpFor": "இன்று {name}-க்கு follow-up",
+    "followUpNote": "பணம் வாங்க வேண்டும்: cheque {number}, {amount}, bounce ஆனது",
+    "followUpAgain": "Cheque மீண்டும் bank-ல் போடப்பட்டது",
+    "followUpTakenBack": "Bounce என்று தவறாகப் போடப்பட்டது",
+    "problems": {
+      "changedMeanwhile": "இந்த cheque-ஐ இப்போது வேறு யாரோ மாற்றினார்கள். மீண்டும் பாருங்கள்.",
+      "needsNew": "இதன் bill வேறு வழியில் முடிந்துவிட்டது; TDS அல்லது discount-க்கு இடமில்லை. புதிய payment ஆகப் பதிவு செய்யுங்கள்.",
+      "nothingToTakeBack": "திரும்ப எடுக்க எதுவும் இல்லை."
+    },
+    "notCleared": "இன்னும் clear ஆகவில்லை"
+  },
+  "summary": {
+    "titles": {
+      "today": "இன்றைய சுருக்கம்",
+      "yesterday": "நேற்றைய சுருக்கம்"
+    },
+    "whichDay": "எந்த நாள்",
+    "days": {
+      "today": "இன்று",
+      "yesterday": "நேற்று"
+    },
+    "enquiries": "புதிய enquiry",
+    "quotes": "அனுப்பிய quotation",
+    "orders": "Order",
+    "ratesToCheck": "{count, plural, other {#}}-ல் விலை பார்க்க வேண்டும்",
+    "received": "வந்த பணம்",
+    "chequesWaiting": "இன்னும் clear ஆகாத cheque: {amount}",
+    "overdue": "அதில் {amount} நாள் கடந்தது",
+    "asOfNow": "இப்போதைய நிலவரம்",
+    "sendOwn": "என் WhatsApp-க்கு அனுப்பு",
+    "sendOwnHint": "{phone}-க்கு செய்தி தயாராக WhatsApp திறக்கும். நீங்கள் send அழுத்துங்கள்.",
+    "sendOther": "வேறு chat",
+    "sendChoose": "WhatsApp-ல் அனுப்பு",
+    "changeText": "வாசகத்தை மாற்று"
   }
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { deleteItemAction, restoreItemAction } from "../actions";
 import { editItemHref } from "../list-url";
@@ -41,7 +41,7 @@ export function DeleteItemButton({ id, name }: { id: string; name: string }) {
 export function RestoreItemButton({ id, name }: { id: string; name?: string }) {
   const t = useTranslations("items");
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       type="button"
@@ -50,7 +50,7 @@ export function RestoreItemButton({ id, name }: { id: string; name?: string }) {
       disabled={pending}
       aria-busy={pending}
       onClick={() =>
-        startTransition(async () => {
+        call(async () => {
           const result = await restoreItemAction(id);
           if (result.status !== "success") {
             toast.error(result.message);

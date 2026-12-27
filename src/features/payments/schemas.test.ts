@@ -28,7 +28,8 @@ describe("recording an advance", () => {
     expect(errors({ paymentDate: "2026-12-26" })).toEqual({ paymentDate: "dayInFuture" });
     expect(errors({ paymentDate: "2025-12-24" })).toEqual({ paymentDate: 'dayTooOld|{"days":365}' });
     expect(errors({ mode: "" })).toEqual({ mode: "invalidChoice" });
-    expect(errors({ mode: "CHEQUE" })).toEqual({ mode: "invalidChoice" });
+    expect(errors({ mode: "CHEQUE" })).toEqual({}); // its own fields: features/cheques/schemas.ts
+    expect(errors({ mode: "BARTER" })).toEqual({ mode: "invalidChoice" });
   });
 });
 

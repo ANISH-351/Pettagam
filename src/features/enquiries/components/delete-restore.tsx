@@ -1,10 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { deleteEnquiryAction, restoreEnquiryAction } from "../actions";
 
@@ -35,7 +35,7 @@ export function DeleteEnquiryButton({ id, name }: { id: string; name: string }) 
 /** Owner only. Restoring can't hurt, so it doesn't ask. */
 export function RestoreEnquiryButton({ id }: { id: string }) {
   const t = useTranslations("enquiries");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       type="button"
@@ -44,7 +44,7 @@ export function RestoreEnquiryButton({ id }: { id: string }) {
       disabled={pending}
       aria-busy={pending}
       onClick={() =>
-        startTransition(async () => {
+        call(async () => {
           const result = await restoreEnquiryAction(id);
           if (result.status === "success") toast.success(result.message);
           else toast.error(result.message);

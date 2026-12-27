@@ -21,7 +21,7 @@ export type DemoEnquiry = {
 export const DEMO_ENQUIRIES: DemoEnquiry[] = [
   {
     name: "Karthik, Salem",
-    requirement: "500 polo T-shirts with a chest logo, 3 colours. Wants a sample before Pongal.",
+    requirement: "500 polo T-shirts with a chest logo, 3 colours. Wants to see a sample first.",
     source: "WHATSAPP",
     by: "demo-user-sales",
     daysAgo: 0,

@@ -12,6 +12,7 @@ import { normalizeIndianMobile } from "@/lib/phone";
 import { diffFields, logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext, type AppContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
+import { onceId, savedAlready } from "@/server/once";
 import { linkEnquiry } from "./link";
 import {
   enquiryStaff,
@@ -59,6 +60,8 @@ export async function createEnquiryAction(_previous: EnquiryFormState, formData:
   if (!ctx) return errorState(te("noPermission"));
   const { db, user } = ctx;
 
+  const id = onceId(user, formData);
+  if (id && (await db.enquiry.findUnique({ where: { id }, select: { id: true } }))) return savedAlready(null);
   const raw = readForm(formData, ENQUIRY_FORM_FIELDS);
   const parsed = enquirySchema.safeParse(raw);
   if (!parsed.success) {
@@ -88,6 +91,7 @@ export async function createEnquiryAction(_previous: EnquiryFormState, formData:
     const enquiry = await tx.enquiry.create({
       data: {
         ...data,
+        id,
         companyId: user.companyId,
         customerId: customer?.id ?? null,
         assignedToId: user.id,

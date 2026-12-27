@@ -5,10 +5,10 @@ import type { ScopedTx } from "@/server/tenant";
 import { reachesCashLimit } from "./schemas";
 
 // What the app asks about before a payment is saved. None of it blocks: the person can save all the same
-// (plans/09-payments.md, defaults 7 and 11).
+// (plans/09-payments.md, defaults 7 and 11; plans/10-cheques.md, default 5).
 
 export type Doubt =
-  | { kind: "sameAmount" | "sameReference"; number: string; name: string; amount: Dec; date: Date }
+  | { kind: "sameAmount" | "sameReference" | "sameCheque"; number: string; name: string; amount: Dec; date: Date }
   | { kind: "cashDay" | "cashBill"; amount: Dec; bill?: string };
 
 /** What the form sends back once the person has seen it. Something new since then is asked again. */
@@ -18,16 +18,36 @@ const VALID = { status: { notIn: ["CANCELLED", "BOUNCED"] as ("CANCELLED" | "BOU
 
 export async function doubtsAbout(
   tx: ScopedTx,
-  payment: { customerId: string; amount: Dec; paymentDate: Date; mode: PaymentMode; reference: string | null },
+  payment: {
+    customerId: string;
+    amount: Dec;
+    paymentDate: Date;
+    mode: PaymentMode;
+    reference: string | null;
+    cheque: { chequeNumber: string; bankName: string } | null;
+  },
   shares: ReadonlyMap<string, Dec>,
 ): Promise<Doubt[]> {
-  const { customerId, amount, paymentDate, mode, reference } = payment;
+  const { customerId, amount, paymentDate, mode, reference, cheque } = payment;
   const select = { number: true, amount: true, paymentDate: true, customer: { select: { name: true } } };
-  const [byAmount, byReference] = await Promise.all([
-    tx.payment.findFirst({ where: { ...VALID, customerId, amount: amount.toFixed(2), paymentDate }, select, orderBy: { createdAt: "desc" } }),
+  const [byCheque, byAmount, byReference] = await Promise.all([
+    // Also a bounced one: that is deposited again, not recorded again.
+    cheque
+      ? tx.payment.findFirst({
+          where: { status: { not: "CANCELLED" }, customerId, cheque: { chequeNumber: cheque.chequeNumber, bankName: cheque.bankName } },
+          select,
+          orderBy: { createdAt: "desc" },
+        })
+      : null,
+    // Several cheques of the same amount on one day, one for each month, are what they look like.
+    tx.payment.findFirst({
+      where: { ...VALID, customerId, amount: amount.toFixed(2), paymentDate, ...(cheque ? { mode: { not: "CHEQUE" } } : {}) },
+      select,
+      orderBy: { createdAt: "desc" },
+    }),
     reference ? tx.payment.findFirst({ where: { ...VALID, reference }, select, orderBy: { createdAt: "desc" } }) : null,
   ]);
-  const named = (kind: "sameAmount" | "sameReference", found: NonNullable<typeof byAmount>): Doubt => ({
+  const named = (kind: "sameAmount" | "sameReference" | "sameCheque", found: NonNullable<typeof byAmount>): Doubt => ({
     kind,
     number: found.number,
     name: found.customer.name,
@@ -35,6 +55,7 @@ export async function doubtsAbout(
     date: found.paymentDate,
   });
   const doubts: Doubt[] = [];
+  if (byCheque) doubts.push(named("sameCheque", byCheque));
   if (byReference) doubts.push(named("sameReference", byReference));
   if (byAmount && byAmount.number !== byReference?.number) doubts.push(named("sameAmount", byAmount));
   if (mode === "CASH") {

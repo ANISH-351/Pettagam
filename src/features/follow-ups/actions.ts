@@ -8,6 +8,7 @@ import { can } from "@/lib/permissions";
 import { diffFields, logActivity, type Changes } from "@/server/activity-log";
 import { getActionContext, type AppContext } from "@/server/auth/current-user";
 import { translatedFieldErrors } from "@/server/form-errors";
+import { onceId, savedAlready } from "@/server/once";
 import { findSubject, followUpStaff, getFollowUp, searchSubjects, type FollowUpPerson, type SubjectOption } from "./queries";
 import {
   DONE_FIELDS,
@@ -68,10 +69,13 @@ export async function createFollowUpAction(
   }
   const { data } = parsed;
 
+  const id = onceId(user, formData);
+  if (id && (await db.followUp.findUnique({ where: { id }, select: { id: true } }))) return savedAlready(null);
   await db.$transaction(async (tx) => {
     const created = await tx.followUp.create({
       data: {
         ...data,
+        id,
         companyId: user.companyId,
         ...subject.links,
         assignedToId: person.id,

@@ -46,3 +46,8 @@ next-env.d.ts
 # pettagam
 /src/generated/
 /storage/
+# backups never belong in here, but if one is copied by hand
+*.sql
+*.sql.gz
+*.sql.gz.part
+!/prisma/migrations/**/*.sql

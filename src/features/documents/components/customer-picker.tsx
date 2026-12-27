@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2, Search, TriangleAlert, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FormField, describedBy } from "@/components/shared/form-field";
 import { PhoneInput } from "@/components/shared/phone-input";
 import { StateSelect } from "@/components/shared/state-select";
 import { useLiveSearch } from "@/components/shared/use-live-search";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkDuplicatesAction } from "@/features/customers/actions";
@@ -188,12 +189,14 @@ function NewCustomer({
   // "This is someone else" holds for this number and GSTIN only.
   const numbers = `${values.phone}|${values.gstin}`;
   const [confirmed, setConfirmed] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [checking, look] = useServerCall({ quiet: true }); // the server checks it again on saving
+  const [taking, call] = useServerCall();
+  const pending = checking || taking;
   const matches = checked?.after === serverDuplicates ? checked.matches : serverDuplicates;
   const isConfirmed = confirmed === numbers;
 
   const check = () =>
-    startTransition(async () => {
+    look(async () => {
       const found =
         values.phone || values.gstin
           ? await checkDuplicatesAction({ phone: values.phone, whatsappPhone: "", gstin: values.gstin })
@@ -201,7 +204,7 @@ function NewCustomer({
       setChecked({ after: serverDuplicates, matches: found });
     });
   const take = (id: string) =>
-    startTransition(async () => {
+    call(async () => {
       const customer = await docCustomerAction(id);
       if (customer) onPick(customer);
       else setChecked({ after: serverDuplicates, matches: matches.filter((match) => match.id !== id) });

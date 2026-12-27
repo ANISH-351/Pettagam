@@ -7,8 +7,8 @@ import { err, oneOf, optionalAmount, optionalText, requiredText } from "@/lib/va
 export const REFERENCE_MAX = 60;
 export const PAYMENT_NOTE_MAX = 500;
 
-/** Cheques join in step 10, with depositing and bouncing (plans/07-orders.md, default 20). */
-export const ADVANCE_MODES = ["CASH", "UPI", "BANK_TRANSFER"] as const satisfies readonly PaymentMode[];
+/** A cheque has fields of its own beside these (features/cheques/schemas.ts). */
+export const PAYMENT_MODES = ["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"] as const satisfies readonly PaymentMode[];
 
 export const ADVANCE_FIELDS = ["amount", "paymentDate", "mode", "reference", "note"] as const;
 
@@ -19,7 +19,7 @@ const money = {
     return z.NEVER;
   }),
   paymentDate: day,
-  mode: oneOf(ADVANCE_MODES),
+  mode: oneOf(PAYMENT_MODES),
   reference: optionalText(REFERENCE_MAX),
   note: optionalText(PAYMENT_NOTE_MAX),
 };

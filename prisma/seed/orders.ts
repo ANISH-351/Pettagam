@@ -12,12 +12,12 @@ import { at } from "./at";
 import { DEMO_ORDERS } from "./data/orders";
 
 // Puts data/orders.ts into the database the way the app itself would have written it: totals, last
-// rates, advances, the history and the next numbers. Runs after the demo quotations.
+// rates, advances, the history and the next numbers. Runs after the demo quotations and the older bills.
 
 const quotationId = (n: number) => `demo-quotation-${String(n).padStart(2, "0")}`;
 
 export async function createDemoOrders(db: RawPrismaClient, companyId: string): Promise<number> {
-  const [company, customers, items, quotations, lastRates] = await Promise.all([
+  const [company, customers, items, quotations, lastRates, sequences] = await Promise.all([
     db.company.findUniqueOrThrow({ where: { id: companyId } }),
     db.customer.findMany({ where: { companyId } }),
     db.item.findMany({ where: { companyId } }),
@@ -32,6 +32,7 @@ export async function createDemoOrders(db: RawPrismaClient, companyId: string): 
       },
     }),
     db.customerItemRate.findMany({ where: { companyId } }),
+    db.documentSequence.findMany({ where: { companyId, docType: "RECEIPT" } }),
   ]);
   const named = <T extends { name: string }>(rows: T[], name: string): T => {
     const row = rows.find((known) => known.name === name);
@@ -213,8 +214,8 @@ export async function createDemoOrders(db: RawPrismaClient, companyId: string): 
     }
   });
 
-  // Receipts are numbered by the day the money came.
-  const receiptsUsed: Record<string, number> = {};
+  // Receipts are numbered by the day the money came, going on after the older ones (older.ts).
+  const receiptsUsed: Record<string, number> = Object.fromEntries(sequences.map((row) => [row.financialYear, row.nextNumber - 1]));
   const payments = receipts
     .sort((a, b) => b.daysAgo - a.daysAgo)
     .map(({ row, customer, order, by }, index): Prisma.PaymentCreateManyInput => {
@@ -253,6 +254,7 @@ export async function createDemoOrders(db: RawPrismaClient, companyId: string): 
     }),
     db.customerItemRate.createMany({ data: [...rates.values()] }),
     db.activityLog.createMany({ data: log }),
+    db.documentSequence.deleteMany({ where: { companyId, docType: "RECEIPT" } }),
     db.documentSequence.createMany({ data: [...sequence("ORDER", used), ...sequence("RECEIPT", receiptsUsed)] }),
   ]);
   return orders.length;

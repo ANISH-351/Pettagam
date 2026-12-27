@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
@@ -10,6 +10,7 @@ import { PhoneInput } from "@/components/shared/phone-input";
 import { StateSelect } from "@/components/shared/state-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFieldIds, useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -86,7 +87,7 @@ export function CustomerForm({
   const stateSelect = useRef<HTMLSelectElement>(null);
   // What the check on leaving a field found, and the answer of the server it came after.
   const [typedMatches, setTypedMatches] = useState<{ after: unknown; matches: DuplicateMatch[] } | null>(null);
-  const [, startCheck] = useTransition();
+  const [, startCheck] = useServerCall({ quiet: true }); // the server checks it again on saving
 
   const values = (state.status === "error" && state.values ? state.values : saved) as CustomerValues;
   const errors = state.fieldErrors ?? {};

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   Ban,
@@ -22,6 +22,7 @@ import { BottomPanel, PANEL_FORM, PanelBody, PanelFooter } from "@/components/sh
 import { FormBanner } from "@/components/shared/form-field";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { useFieldIds, useFormAction } from "@/components/shared/use-form";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { WordsField } from "@/components/shared/words-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { OrderStatus } from "@/generated/prisma/enums";
@@ -65,7 +66,7 @@ export function OrderActions({
   cancelNotes: string[];
 }) {
   const t = useTranslations("orders");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   const [tapped, setTapped] = useState<string | null>(null);
   const [panel, setPanel] = useState<"other" | "cancel" | null>(null);
   const next = nextStep(status);
@@ -73,7 +74,7 @@ export function OrderActions({
 
   const move = (to: OrderStep) => {
     setTapped(to);
-    startTransition(async () => {
+    call(async () => {
       show(await moveOrderAction({ id, from: status, to }));
       setPanel(null);
     });
@@ -169,14 +170,14 @@ function CancelForm({ id, from, notes, onDone }: { id: string; from: OrderStatus
 /** Owner: a cancelled order goes back to the step it was at. */
 export function ReopenOrderButton({ id }: { id: string }) {
   const t = useTranslations("orders");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       variant="outline"
       className="justify-self-start"
       disabled={pending}
       aria-busy={pending}
-      onClick={() => startTransition(async () => show(await reopenOrderAction(id)))}
+      onClick={() => call(async () => show(await reopenOrderAction(id)))}
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />}
       {t("openAgain")}
@@ -187,12 +188,12 @@ export function ReopenOrderButton({ id }: { id: string }) {
 /** Owner: the rates of an order the Supervisor wrote are right as they are. */
 export function RatesRightButton({ id, stamp }: { id: string; stamp: string }) {
   const t = useTranslations("orders");
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       disabled={pending}
       aria-busy={pending}
-      onClick={() => startTransition(async () => show(await checkRatesAction({ id, stamp })))}
+      onClick={() => call(async () => show(await checkRatesAction({ id, stamp })))}
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCheck aria-hidden />}
       {t("ratesRight")}

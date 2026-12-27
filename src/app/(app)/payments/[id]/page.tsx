@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyPlus } from "lucide-react";
+import { Banknote, CopyPlus, IndianRupee } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { ContactButtons } from "@/components/shared/contact-buttons";
 import { NoAccess } from "@/components/shared/no-access";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -9,7 +10,12 @@ import { DateText, MoneyText } from "@/components/shared/text-formats";
 import { buttonVariants } from "@/components/ui/button";
 import { ActivityList } from "@/features/activity/components/activity-list";
 import { entityHistory } from "@/features/activity/queries";
+import { ChequeBadge } from "@/features/cheques/components/cheque-badge";
+import { ChequeBox } from "@/features/cheques/components/cheque-box";
+import { chequesHref, returnView as returnToCheques } from "@/features/cheques/list-url";
 import { invoiceHref } from "@/features/invoices/list-url";
+import { RemindButton, RemindPanel } from "@/features/money/components/remind-panel";
+import { remindersFor, reminderTexts } from "@/features/money/remind";
 import { orderHref } from "@/features/orders/list-url";
 import { counts } from "@/features/payments/advance";
 import { CancelReceipt } from "@/features/payments/components/advance-panels";
@@ -23,19 +29,34 @@ import { cn } from "@/lib/utils";
 import { getAppContext } from "@/server/auth/current-user";
 
 export default async function PaymentPage({ params, searchParams }: PageProps<"/payments/[id]">) {
-  const { user, db } = await getAppContext();
+  const ctx = await getAppContext();
+  const { user, db } = ctx;
   if (!can(user.role, "payments.view")) return <NoAccess />;
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const t = await getTranslations("payments");
   const payment = await getPayment(db, id);
   if (!payment) notFound();
   const valid = counts(payment);
-  const { number, customer, order, amount, tdsAmount, discountAmount, unallocated, allocations } = payment;
+  const { number, customer, order, cheque, amount, tdsAmount, discountAmount, unallocated, allocations } = payment;
   const canManage = can(user.role, "payments.manage");
-  const [choice, history] = await Promise.all([
-    canManage && valid && !customer.deletedAt ? billChoice(db, payment, todayIST()) : null,
+  const today = todayIST();
+  // After a bounce: call them, remind them, or take another payment (plans/10-cheques.md, default 16).
+  const bounced = canManage && payment.status === "BOUNCED" && !customer.deletedAt;
+  const [choice, history, person, texts, tq, tc] = await Promise.all([
+    canManage && valid && !customer.deletedAt ? billChoice(db, payment, today) : null,
     entityHistory(db, "payment", id, 30),
+    bounced
+      ? db.customer.findUnique({
+          where: { id: customer.id },
+          select: { id: true, name: true, contactPerson: true, phone: true, whatsappPhone: true },
+        })
+      : null,
+    bounced ? reminderTexts(db) : null,
+    getTranslations("cheques"),
+    getTranslations("customers"),
   ]);
+  const reminders = person ? await remindersFor(ctx, [person]) : [];
+  const cheques = returnToCheques(query);
   const label = `${number} · ${customer.name}`;
   const deducted = tdsAmount.plus(discountAmount);
   const made = formatDay(payment.createdAt);
@@ -46,7 +67,11 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
             {number}
-            <StatusBadge tone={valid ? "green" : "grey"}>{t(`states.${payment.status}`)}</StatusBadge>
+            {cheque ? (
+              <ChequeBadge status={cheque.status} payment={payment.status} />
+            ) : (
+              <StatusBadge tone={valid ? "green" : "grey"}>{t(`states.${payment.status}`)}</StatusBadge>
+            )}
           </span>
         }
         description={
@@ -54,7 +79,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
             {customer.name}
           </Link>
         }
-        back={{ href: paymentsHref(returnView(query)), label: t("title") }}
+        back={cheques ? { href: chequesHref(cheques), label: tq("title") } : { href: paymentsHref(returnView(query)), label: t("title") }}
         className="mb-0"
       />
 
@@ -90,16 +115,37 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
                 {...choice}
               />
             )}
-            {!valid && !customer.deletedAt && (
+            {payment.status === "CANCELLED" && !customer.deletedAt && (
               <Link href={newPaymentHref({ again: id })} className={buttonVariants({ variant: "outline" })}>
                 <CopyPlus aria-hidden />
                 {t("recordAgain")}
+              </Link>
+            )}
+            {cheque && valid && query.saved === "1" && !customer.deletedAt && (
+              <Link href={newPaymentHref({ customer: customer.id, by: "cheque" })} className={buttonVariants({ variant: "outline" })}>
+                <Banknote aria-hidden />
+                {tq("another")}
               </Link>
             )}
             {valid && <CancelReceipt id={id} number={number} label={`${formatMoney(amount)} · ${customer.name}`} withText />}
           </div>
         )}
       </section>
+
+      {cheque && (
+        <ChequeBox payment={payment} cheque={cheque} today={today} canManage={canManage && !customer.deletedAt}>
+          {person && (
+            <>
+              <Link href={newPaymentHref({ customer: person.id })} className={buttonVariants({ variant: "outline" })}>
+                <IndianRupee aria-hidden />
+                {t("recordOther")}
+              </Link>
+              <RemindButton customer={person} />
+              <ContactButtons contact={person} callLabel={tc("call")} />
+            </>
+          )}
+        </ChequeBox>
+      )}
 
       {valid && (
         <section className="grid gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
@@ -111,7 +157,9 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
                   <span className="flex flex-wrap items-center gap-x-2">
                     <span className="font-medium wrap-anywhere">{invoice.number}</span>
                     {invoice.balanceDue.isZero() ? (
-                      <StatusBadge tone="green">{t("billPaid")}</StatusBadge>
+                      <StatusBadge tone={payment.status === "PENDING" ? "amber" : "green"}>
+                        {t(payment.status === "PENDING" ? "billByCheque" : "billPaid")}
+                      </StatusBadge>
                     ) : (
                       <span className="text-sm text-muted-foreground tabular-nums">{t("billLeft", { amount: formatMoney(invoice.balanceDue) })}</span>
                     )}
@@ -150,6 +198,8 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
           </div>
         )}
       </section>
+
+      {person && texts && <RemindPanel reminders={reminders} texts={texts} from="customer" problem={null} />}
     </div>
   );
 }

@@ -41,6 +41,11 @@ describe("templateProblem", () => {
     expect(templateProblem("INVOICE_SEND", "{upi_link}")).toEqual({ kind: "unknown", placeholder: "{upi_link}" });
   });
 
+  it("wants no link in the summary, which goes to the owner", () => {
+    expect(templateProblem("DAILY_SUMMARY", "{received}")).toBeNull();
+    expect(templateProblem("DAILY_SUMMARY", "{link}")).toEqual({ kind: "unknown", placeholder: "{link}" });
+  });
+
   it("the texts the app starts with are fine and use every placeholder", () => {
     for (const messages of [en, ta]) {
       for (const key of TEMPLATE_KEYS) {

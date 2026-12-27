@@ -63,7 +63,7 @@ export const DEMO_QUOTATIONS: DemoQuotation[] = [
       },
     ],
     language: "TA",
-    answers: ["Owner is out of town", "Asked us to call after Christmas"],
+    answers: ["Owner is out of town", "Asked us to call again next month"],
   },
   {
     customer: "Garden City Apparels",
@@ -85,7 +85,7 @@ export const DEMO_QUOTATIONS: DemoQuotation[] = [
       },
     ],
     opened: { times: 3, daysAgo: 9 },
-    answers: ["Yes, wants delivery before Pongal"],
+    answers: ["Yes, wants delivery within three weeks"],
     won: { daysAgo: 9 },
   },
   {
@@ -132,8 +132,8 @@ export const DEMO_QUOTATIONS: DemoQuotation[] = [
   {
     customer: "Marina T-Shirts",
     by: "demo-user-sales",
-    versions: [{ madeDaysAgo: 1, sentDaysAgo: 1, lines: [{ item: "Round neck T-shirt 180 GSM", qty: "600", rate: "182" }] }],
-    opened: { times: 1, daysAgo: 1 },
+    versions: [{ madeDaysAgo: 1, sentDaysAgo: 0, lines: [{ item: "Round neck T-shirt 180 GSM", qty: "600", rate: "182" }] }],
+    opened: { times: 1, daysAgo: 0 },
   },
   {
     customer: "Iniya Boutique",

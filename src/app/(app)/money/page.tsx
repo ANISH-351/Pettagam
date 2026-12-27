@@ -11,6 +11,8 @@ import { MoneyText } from "@/components/shared/text-formats";
 import { buttonVariants } from "@/components/ui/button";
 import { AgeBar } from "@/features/money/components/age-bar";
 import { DebtorList } from "@/features/money/components/debtor-list";
+import { ChequesLine } from "@/features/cheques/components/cheques-line";
+import { notCleared } from "@/features/cheques/queries";
 import { RemindPanel } from "@/features/money/components/remind-panel";
 import { MONEY_SHOWS, moneyHref, readMoneyView } from "@/features/money/list-url";
 import { moneyToReceive } from "@/features/money/queries";
@@ -34,10 +36,11 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const canManage = can(user.role, "payments.manage");
 
   const { rows, found, foundTotal, totals, page, pages } = await moneyToReceive(db, user.companyId, view, today);
-  const [reminders, texts, company] = await Promise.all([
+  const [reminders, texts, company, cheques] = await Promise.all([
     canManage ? remindersFor(ctx, rows.filter((row) => !row.deleted)) : [],
     reminderTexts(db),
     db.company.findUniqueOrThrow({ where: { id: user.companyId }, select: { upiId: true, bankAccountNumber: true } }),
+    notCleared(db),
   ]);
   const chips: Chip[] = MONEY_SHOWS.map((key) => ({
     key,
@@ -76,7 +79,12 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
       )}
 
       {totals.customers === 0 ? (
-        <EmptyState icon={PartyPopper} title={t("money.empty")} text={t("money.emptyText")} />
+        <EmptyState
+          icon={PartyPopper}
+          title={t("money.empty")}
+          text={t("money.emptyText")}
+          action={cheques.inHand.plus(cheques.atBank).isZero() ? undefined : <ChequesLine {...cheques} />}
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4">
           <section className="grid gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
@@ -98,6 +106,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
                 </div>
               )}
             </dl>
+            <ChequesLine {...cheques} />
             <AgeBar totals={totals} view={view} />
           </section>
 

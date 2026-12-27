@@ -47,10 +47,12 @@ export type NavItem = {
 
 /** Numbers shown on menu items: how many need attention. */
 export type NavCounts = Partial<Record<NavKey, number>>;
+/** What such a number means, for people who hear the menu: a key of `nav`. */
+export const countLabel = (key: NavKey) => (key === "cheques" ? "chequesDue" : "followUpsDue");
 
 export const NAV_ITEMS: NavItem[] = [
   { key: "home", href: "/", icon: House, ready: true, group: 0 },
-  { key: "summary", href: "/summary", icon: ListChecks, permission: "summary.view", ready: false, group: 0 },
+  { key: "summary", href: "/summary", icon: ListChecks, permission: "summary.view", ready: true, group: 0 },
   { key: "customers", href: "/customers", icon: Users, permission: "customers.view", ready: true, group: 1 },
   { key: "enquiries", href: "/enquiries", icon: MessageSquarePlus, permission: "enquiries.manage", ready: true, group: 1 },
   { key: "items", href: "/items", icon: Package, permission: "items.view", ready: true, group: 1 },
@@ -60,7 +62,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "money", href: "/money", icon: IndianRupee, permission: "payments.view", ready: true, group: 3 },
   { key: "invoices", href: "/invoices", icon: ReceiptText, permission: "invoices.view", ready: true, group: 3 },
   { key: "payments", href: "/payments", icon: Wallet, permission: "payments.view", ready: true, group: 3 },
-  { key: "cheques", href: "/cheques", icon: Banknote, permission: "cheques.manage", ready: false, group: 3 },
+  { key: "cheques", href: "/cheques", icon: Banknote, permission: "cheques.manage", ready: true, group: 3 },
   { key: "settings", href: "/settings", icon: Settings, permission: "settings.manage", ready: true, group: 4 },
   { key: "activity", href: "/activity", icon: History, permission: "activity.view", ready: true, group: 4 },
 ];

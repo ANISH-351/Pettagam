@@ -1,12 +1,14 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { formatDate } from "@/lib/dates";
+import type { PaymentMode } from "@/generated/prisma/enums";
+import { formatDate, startOfMonth } from "@/lib/dates";
 import { D, toDec, type Dec, type MoneyValue } from "@/lib/money";
 import { phoneDigits } from "@/lib/phone";
 import type { ScopedDb, ScopedTx } from "@/server/tenant";
+import { chequeHints, type ChequeHints } from "../cheques/queries";
 import { buyerHas } from "../money/ageing";
 import { daysOverdue } from "../invoices/status";
-import { isFreeFor } from "./advance";
+import { isFreeFor, IT_COUNTS } from "./advance";
 import type { PaymentListShow } from "./list-url";
 import { heldOrderSelect, OLDEST_BILL, orderStanding, unusedMoney } from "./settle";
 
@@ -23,6 +25,7 @@ const receiptSelect = {
   note: true,
   cancelReason: true,
   createdBy: { select: { name: true } },
+  cheque: { select: { chequeNumber: true, bankName: true, chequeDate: true, status: true } },
   allocations: { select: { amount: true, invoice: { select: { id: true, number: true } } }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.PaymentSelect;
 
@@ -45,6 +48,7 @@ const listSelect = {
   id: true,
   number: true,
   paymentDate: true,
+  clearedOn: true,
   mode: true,
   amount: true,
   tdsAmount: true,
@@ -52,6 +56,7 @@ const listSelect = {
   unallocated: true,
   status: true,
   reference: true,
+  cheque: { select: { chequeNumber: true, status: true } },
   customer: { select: { id: true, name: true, deletedAt: true } },
   order: { select: { id: true, number: true } },
   allocations: { select: { invoice: { select: { id: true, number: true } } }, orderBy: { invoice: { invoiceDate: "asc" } } },
@@ -62,40 +67,61 @@ export type PaymentRow = Prisma.PaymentGetPayload<{ select: typeof listSelect }>
 /** Newest first. The id only settles a tie, so pages never overlap. */
 const NEWEST = [{ paymentDate: "desc" }, { createdAt: "desc" }, { id: "desc" }] satisfies Prisma.PaymentOrderByWithRelationInput[];
 
+/** By the day the money was there. */
+const LATEST = [{ clearedOn: "desc" }, ...NEWEST] satisfies Prisma.PaymentOrderByWithRelationInput[];
+
 const VALID = { status: { notIn: ["CANCELLED", "BOUNCED"] } } satisfies Prisma.PaymentWhereInput;
 
-function shown(show: PaymentListShow): Prisma.PaymentWhereInput {
+/**
+ * Money that is really there, by the day it came: a cheque on the day it cleared (plans/11-dashboard.md, default 3).
+ * TDS and discounts are no money. From the first day to the last one, both included.
+ */
+const receivedFrom = (first: Date, last: Date) => ({ status: "CLEARED", clearedOn: { gte: first, lte: last } }) satisfies Prisma.PaymentWhereInput;
+
+/** For Home, the chart and the daily summary. */
+export async function receivedByDay(db: ScopedDb, first: Date, last: Date): Promise<{ day: Date; mode: PaymentMode; amount: Dec }[]> {
+  const rows = await db.payment.groupBy({ by: ["clearedOn", "mode"], where: receivedFrom(first, last), _sum: { amount: true } });
+  return rows.flatMap(({ clearedOn, mode, _sum }) => (clearedOn ? [{ day: clearedOn, mode, amount: toDec(_sum.amount) }] : []));
+}
+
+function shown(show: PaymentListShow, today: Date): Prisma.PaymentWhereInput {
   switch (show) {
     case "all":
       return {};
+    case "month":
+      return receivedFrom(startOfMonth(today), today);
     case "cash":
       return { ...VALID, mode: "CASH" };
     case "upi":
       return { ...VALID, mode: "UPI" };
     case "bank":
       return { ...VALID, mode: "BANK_TRANSFER" };
+    case "cheque":
+      return { ...VALID, mode: "CHEQUE" };
     case "advance":
-      return { status: "CLEARED", unallocated: { gt: 0 } };
+      return { ...IT_COUNTS, unallocated: { gt: 0 } };
     case "cancelled":
       return { status: "CANCELLED" };
   }
 }
 
-/** `received` adds up what counts of the whole list, not only of this page. */
+/** `received` adds up the money of the whole list, not only of this page; cheques the bank hasn't paid yet are `pending`. */
 export async function listPayments(
   db: ScopedDb,
   { q, show }: { q: string; show: PaymentListShow },
+  today: Date,
   page: number,
-): Promise<{ rows: PaymentRow[]; total: number; received: Dec }> {
+): Promise<{ rows: PaymentRow[]; total: number; received: Dec; pending: Dec }> {
   const digits = q ? phoneDigits(q) : null;
   const where: Prisma.PaymentWhereInput = {
     AND: [
-      shown(show),
+      shown(show, today),
       q
         ? {
             OR: [
               { number: { contains: q } },
               { reference: { contains: q } },
+              { cheque: { chequeNumber: { contains: q } } },
               { customer: { name: { contains: q } } },
               { customer: { contactPerson: { contains: q } } },
               { allocations: { some: { invoice: { number: { contains: q } } } } },
@@ -107,12 +133,13 @@ export async function listPayments(
         : {},
     ],
   };
-  const [rows, total, sum] = await Promise.all([
-    db.payment.findMany({ where, select: listSelect, orderBy: NEWEST, skip: (page - 1) * PAYMENT_PAGE_SIZE, take: PAYMENT_PAGE_SIZE }),
+  const [rows, total, sums] = await Promise.all([
+    db.payment.findMany({ where, select: listSelect, orderBy: show === "month" ? LATEST : NEWEST, skip: (page - 1) * PAYMENT_PAGE_SIZE, take: PAYMENT_PAGE_SIZE }),
     db.payment.count({ where }),
-    db.payment.aggregate({ where: { AND: [where, VALID] }, _sum: { amount: true } }),
+    db.payment.groupBy({ by: ["status"], where: { AND: [where, IT_COUNTS] }, _sum: { amount: true } }),
   ]);
-  return { rows, total, received: toDec(sum._sum.amount) };
+  const sumOf = (status: "CLEARED" | "PENDING") => toDec(sums.find((row) => row.status === status)?._sum.amount);
+  return { rows, total, received: sumOf("CLEARED"), pending: sumOf("PENDING") };
 }
 
 export async function customerPayments(db: ScopedDb, customerId: string, take = 50): Promise<PaymentRow[]> {
@@ -131,6 +158,18 @@ const detailSelect = {
   createdAt: true,
   updatedAt: true,
   createdBy: { select: { name: true } },
+  cheque: {
+    select: {
+      chequeNumber: true,
+      bankName: true,
+      chequeDate: true,
+      status: true,
+      depositedOn: true,
+      clearedOn: true,
+      bouncedOn: true,
+      bounceReason: true,
+    },
+  },
   order: { select: { id: true, ...heldOrderSelect } },
   allocations: {
     select: {
@@ -232,12 +271,12 @@ export async function heldFor(db: ScopedDb, customerId: string): Promise<Held> {
   };
 }
 
-export type CustomerBills = { bills: BillOption[]; held: Held };
+export type CustomerBills = { bills: BillOption[]; held: Held; cheques: ChequeHints };
 
 /** What the payment form shows once the customer is known. */
 export async function customerBills(db: ScopedDb, customerId: string, today: Date): Promise<CustomerBills> {
-  const [bills, held] = await Promise.all([openBills(db, customerId), heldFor(db, customerId)]);
-  return { bills: bills.map((bill) => toOption(bill, today)), held };
+  const [bills, held, cheques] = await Promise.all([openBills(db, customerId), heldFor(db, customerId), chequeHints(db, customerId)]);
+  return { bills: bills.map((bill) => toOption(bill, today)), held, cheques };
 }
 
 /** May the money of this receipt go on that bill? The advance of an open order stays with the bills of that order. */

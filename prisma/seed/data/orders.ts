@@ -58,7 +58,7 @@ export const DEMO_ORDERS: DemoOrder[] = [
     daysAgo: 22,
     deliverIn: -6,
     from: { lines: [{ item: "Men's vest, white", qty: "20" }, { item: "Men's brief", qty: "15" }] },
-    cancelled: { daysAgo: 17, reason: "Buyer cancelled. Shop is being rebuilt, will order after Pongal." },
+    cancelled: { daysAgo: 17, reason: "Buyer cancelled. Shop is being rebuilt, will order again when it opens." },
   },
   {
     customer: "Annai Garments",
@@ -111,7 +111,7 @@ export const DEMO_ORDERS: DemoOrder[] = [
   {
     customer: "Cauvery Kids Wear",
     by: "demo-user-supervisor",
-    daysAgo: 1,
+    daysAgo: 0,
     deliverIn: 12,
     from: {
       lines: [

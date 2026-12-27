@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Smartphone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   DropdownMenu,
@@ -13,7 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/features/auth/components/logout-button";
+import { NOT_IN_APP } from "@/features/install/not-in-app";
 import type { Role } from "@/generated/prisma/enums";
+import { cn } from "@/lib/utils";
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -48,6 +50,10 @@ export function UserMenu({ name, role }: { name: string; role: Role }) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem className={cn("min-h-10 px-2", NOT_IN_APP)} render={<Link href="/install" />}>
+          <Smartphone aria-hidden />
+          {t("install.menu")}
+        </DropdownMenuItem>
         <DropdownMenuItem className="min-h-10 px-2" render={<Link href="/change-password" />}>
           <KeyRound aria-hidden />
           {t("auth.changePassword.title")}

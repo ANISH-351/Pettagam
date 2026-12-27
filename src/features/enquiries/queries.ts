@@ -77,6 +77,11 @@ export async function listEnquiries(
   return { rows, total };
 }
 
+/** For Home: what the chip "New" shows. */
+export async function newEnquiries(db: ScopedDb): Promise<number> {
+  return db.enquiry.count({ where: { deletedAt: null, status: STATUS_OF.new } });
+}
+
 export async function hasDeletedEnquiries(db: ScopedDb): Promise<boolean> {
   return (await db.enquiry.findFirst({ where: { deletedAt: { not: null } }, select: { id: true } })) !== null;
 }

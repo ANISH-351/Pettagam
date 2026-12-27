@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useServerCall } from "@/components/shared/use-server-call";
 import { Button } from "@/components/ui/button";
-import { useTransition } from "react";
 import { deleteCustomerAction, restoreCustomerAction } from "../actions";
 
 /** Owner only: hides the customer after asking. */
@@ -41,7 +41,7 @@ export function DeleteCustomerButton({ id, name }: { id: string; name: string })
 export function RestoreCustomerButton({ id, name, onRestored }: { id: string; name?: string; onRestored?: () => void }) {
   const t = useTranslations("customers");
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, call] = useServerCall();
   return (
     <Button
       type="button"
@@ -50,7 +50,7 @@ export function RestoreCustomerButton({ id, name, onRestored }: { id: string; na
       disabled={pending}
       aria-busy={pending}
       onClick={() =>
-        startTransition(async () => {
+        call(async () => {
           const result = await restoreCustomerAction(id);
           if (result.status !== "success") {
             toast.error(result.message);

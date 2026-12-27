@@ -117,6 +117,26 @@ export async function listOrders(
   return { rows, total, counts: { open, week, late, rates } };
 }
 
+// ── For Home, by the same conditions as the chips ──
+
+export async function orderCounts(db: ScopedDb, today: Date): Promise<Pick<OrderCounts, "open" | "week" | "late">> {
+  const count = (show: OrderListShow) => db.order.count({ where: shown(show, today) });
+  const [open, week, late] = await Promise.all([count("open"), count("week"), count("late")]);
+  return { open, week, late };
+}
+
+/** What has to leave within the week: the late ones first. */
+export async function dueOrders({ db, user }: AppContext, today: Date, take: number): Promise<OrderListRow[]> {
+  const list = {
+    where: { OR: [shown("late", today), shown("week", today)] },
+    orderBy: URGENT,
+    take,
+  } satisfies Prisma.OrderFindManyArgs;
+  return can(user.role, "orders.viewPrices")
+    ? (await db.order.findMany({ ...list, select: pricedListSelect })).map(priced)
+    : (await db.order.findMany({ ...list, select: listSelect })).map(plain);
+}
+
 /** For the Orders tab of a customer's page, which the Supervisor can't open. */
 export async function customerOrders(db: ScopedDb, customerId: string, take = 50): Promise<OrderListRow[]> {
   const rows = await db.order.findMany({ where: { customerId }, select: pricedListSelect, orderBy: NEWEST, take });

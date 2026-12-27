@@ -5,6 +5,10 @@ import { parseAmount, type Dec } from "./money";
 import { normalizeIndianMobile } from "./phone";
 import { isStateCode } from "./states";
 
+// In the browser zod would first try out whether it may build code from text. Our protection header
+// (next.config.ts) forbids that, and every try is reported as blocked.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 // zod schemas report errors as translation keys from the "errors" section of messages/*.json,
 // optionally with parameters: "numberRange|{"min":0,"max":365}". The server translates them
 // into the user's language before sending them back to the form.

@@ -30,7 +30,7 @@ export const DEMO_PAYMENTS: DemoPayment[] = [
     daysAgo: 7,
     mode: "BANK_TRANSFER",
     reference: "RTGS R358771204",
-    note: "For the October invoice. The old bill comes next month, they say.",
+    note: "Only for this invoice. The old bill comes next month, they say.",
     bills: [3],
   },
   {
@@ -49,7 +49,7 @@ export const DEMO_PAYMENTS: DemoPayment[] = [
     mode: "UPI",
     reference: "UPI 635311904467",
     discount: "520.00",
-    note: "4 pieces had a stain, agreed with Rajesh.",
+    note: "4 pieces had a stain, agreed with Joseph.",
     bills: [6],
   },
   {
@@ -90,7 +90,7 @@ export const DEMO_PAYMENTS: DemoPayment[] = [
   {
     customer: "Kongu School Uniforms",
     by: "demo-user-accounts",
-    daysAgo: 1,
+    daysAgo: 0,
     mode: "CASH",
     amount: "20000.00",
     bills: ["old 2"],

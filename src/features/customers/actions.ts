@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { linkEnquiry } from "@/features/enquiries/link";
+import { waitingCheques } from "@/features/cheques/queries";
 import { openInvoices } from "@/features/invoices/queries";
 import { openOrders } from "@/features/orders/queries";
 import { readForm, type FormState } from "@/lib/forms";
@@ -259,6 +260,13 @@ async function setDeleted(id: string, deleted: boolean): Promise<FormState> {
   if (unpaid.length > 0) {
     const numbers = unpaid.slice(0, 3).map(({ number }) => number).join(", ") + (unpaid.length > 3 ? " …" : "");
     return errorState(t("hasUnpaidBills", { name: target.name, count: unpaid.length, numbers }));
+  }
+
+  // It can still bounce: then their bills are open again, and somebody has to call them.
+  const cheques = deleted ? await waitingCheques(db, target.id) : [];
+  if (cheques.length > 0) {
+    const numbers = cheques.slice(0, 3).map(({ chequeNumber }) => chequeNumber).join(", ") + (cheques.length > 3 ? " …" : "");
+    return errorState(t("hasCheques", { name: target.name, numbers }));
   }
 
   await db.$transaction(async (tx) => {

@@ -16,10 +16,11 @@ export default async function MessageSettingsPage() {
   if (!can(user.role, "settings.manage")) return <NoAccess />;
   const t = await getTranslations("settings");
   const today = todayIST();
-  const [quotation, invoice, reminder, company, { quotationPrefix }] = await Promise.all([
+  const [quotation, invoice, reminder, summary, company, { quotationPrefix }] = await Promise.all([
     messageTexts(db, "QUOTATION_SEND"),
     messageTexts(db, "INVOICE_SEND"),
     messageTexts(db, "PAYMENT_REMINDER"),
+    messageTexts(db, "DAILY_SUMMARY"),
     docCompany(db, user.companyId),
     db.company.findUniqueOrThrow({ where: { id: user.companyId }, select: { quotationPrefix: true } }),
   ]);
@@ -67,8 +68,23 @@ export default async function MessageSettingsPage() {
             upi_link: `${sample.link}#pay`,
           }}
         />
+        <MessageForm
+          messageKey="DAILY_SUMMARY"
+          texts={summary}
+          sample={{
+            company_name: user.companyName,
+            date: formatDate(today),
+            enquiries: "3",
+            quotes: "2",
+            quotes_amount: formatMoney("142144"),
+            orders: "1",
+            orders_amount: formatMoney("71072"),
+            received: formatMoney("55000"),
+            pending: formatMoney("312571"),
+            overdue: formatMoney("86400"),
+          }}
+        />
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">{t("messages.later")}</p>
     </>
   );
 }

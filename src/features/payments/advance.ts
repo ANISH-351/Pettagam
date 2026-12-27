@@ -5,8 +5,14 @@ import { D, toDec, type Dec, type MoneyValue } from "@/lib/money";
 
 type Receipt = { amount: MoneyValue; status: PaymentStatus };
 
-/** Money we have, or a cheque that may still clear; not a cancelled receipt or a bounced cheque. */
-export const counts = ({ status }: Pick<Receipt, "status">): boolean => status === "CLEARED" || status === "PENDING";
+/**
+ * Money we have, or a cheque that may still clear; not a cancelled receipt or a bounced cheque. A cheque counts
+ * on bills and as an advance as soon as it is recorded (PHASE1_PLAN.md §3, Q2; plans/10-cheques.md, Q2).
+ */
+const COUNTING = ["CLEARED", "PENDING"] as const satisfies readonly PaymentStatus[];
+/** The same, for the database. */
+export const IT_COUNTS = { status: { in: [...COUNTING] } };
+export const counts = ({ status }: Pick<Receipt, "status">): boolean => COUNTING.some((one) => one === status);
 
 export function advanceOf(total: MoneyValue, receipts: readonly Receipt[]): { received: Dec; left: Dec; over: Dec } {
   const received = receipts.filter(counts).reduce((sum, { amount }) => sum.plus(toDec(amount)), new D(0));

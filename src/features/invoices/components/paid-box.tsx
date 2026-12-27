@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DateText, MoneyText } from "@/components/shared/text-formats";
+import { ChequeBadge } from "@/features/cheques/components/cheque-badge";
 import { orderHref } from "@/features/orders/list-url";
 import { paymentHref } from "@/features/payments/list-url";
 import { formatMoney, toDec } from "@/lib/money";
@@ -30,7 +31,8 @@ export async function PaidBox({ invoice, canOpen }: { invoice: InvoiceDetail; /*
               ) : (
                 <span>{t("receipt", { number: payment.number })}</span>
               )}
-              <span>{tp(`modes.${payment.mode}`)}</span>
+              <span className="tabular-nums">{payment.cheque ? t("chequeNumber", { number: payment.cheque.chequeNumber }) : tp(`modes.${payment.mode}`)}</span>
+              {payment.cheque && payment.status === "PENDING" && <ChequeBadge status={payment.cheque.status} payment={payment.status} />}
               <DateText value={payment.paymentDate} />
               {!payment.tdsAmount.isZero() && <span>{tp("withTds", { amount: formatMoney(payment.tdsAmount) })}</span>}
               {!payment.discountAmount.isZero() && <span>{tp("withDiscount", { amount: formatMoney(payment.discountAmount) })}</span>}

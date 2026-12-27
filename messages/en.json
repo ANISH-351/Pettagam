@@ -64,6 +64,7 @@
     "account": "My account",
     "customersAndEnquiries": "Customers and enquiries",
     "followUpsDue": "{count, plural, one {# follow-up due} other {# follow-ups due}}",
+    "chequesDue": "{count, plural, one {# cheque for the bank} other {# cheques for the bank}}",
     "quotesAndFollowUps": "Quotations, follow-ups"
   },
   "bottomNav": {
@@ -188,7 +189,10 @@
     "afterNextInvoice": "Invoice {number} is dated {date}. Pick that day or earlier.",
     "yearTooOld": "This is more than {years} years ago. Check the year.",
     "invalidDay": "Write the date like 31-12-2026.",
-    "discountNote": "Say why the discount was given."
+    "discountNote": "Say why the discount was given.",
+    "chequeNumber": "A cheque number has six digits.",
+    "dayNotBefore": "Pick {date} or later.",
+    "chequeTooOld": "The bank takes this cheque only until {date}."
   },
   "noAccess": {
     "title": "You can't open this screen",
@@ -201,6 +205,50 @@
     "retry": "Try again",
     "home": "Go to Home"
   },
+  "connection": {
+    "form": {
+      "offline": "No internet. What you typed is still here. Save again when the connection is back.",
+      "failed": "The app didn't answer. What you typed is still here. Try again in a moment.",
+      "updated": "The app was updated, and this form can't be saved any more. Copy what you need, then open the page again."
+    },
+    "button": {
+      "offline": "No internet. Try again when the connection is back.",
+      "failed": "The app didn't answer. Try again in a moment.",
+      "updated": "The app was updated. Open the page again."
+    },
+    "savedAlready": "{number} was already saved. Please look through it.",
+    "savedAlreadyNoNumber": "This was already saved.",
+    "bar": "No internet",
+    "stillLoggedIn": "No internet. You are still logged in. Log out again when the connection is back."
+  },
+  "offline": {
+    "title": "No connection",
+    "text": "Pettagam can't be reached. Check the internet on your phone. This page goes on by itself when the connection is back.",
+    "retry": "Try again",
+    "sent": "Pettagam can't be reached. Close this window, and try again in the app when the connection is back."
+  },
+  "install": {
+    "menu": "Put the app on your phone",
+    "title": "Put the app on your phone",
+    "text": "Pettagam then opens like any other app, with its own icon on the home screen.",
+    "button": "Put it on the home screen",
+    "buttonComputer": "Install on this computer",
+    "done": "Pettagam is on your home screen now.",
+    "alreadyTitle": "You are using the app already",
+    "alreadyText": "There is nothing more to do.",
+    "android": {
+      "step1": "In Chrome, tap ⋮ at the top right.",
+      "step2": "Tap “Add to Home screen” or “Install app”.",
+      "step3": "Tap “Install”. The icon is then on your home screen."
+    },
+    "iphone": {
+      "step1": "In Safari, tap the Share button. If you don't see it, tap ⋯ first.",
+      "step2": "Scroll down and tap “Add to Home Screen”.",
+      "step3": "Tap “Add”. Open Pettagam from the home screen and log in there once more."
+    },
+    "scan": "Point your phone's camera at this code, or type the address into its browser. After the login you find “Put the app on your phone” in the menu.",
+    "codeLabel": "Code with the address of the app"
+  },
   "notFound": {
     "title": "Page not found",
     "text": "This page doesn't exist or was moved.",
@@ -208,10 +256,80 @@
   },
   "home": {
     "greeting": "Hello, {name}",
-    "roleLine": "You are logged in as {role} at {company}.",
-    "dashboardSoon": "Your daily numbers (money to receive, orders, follow-ups) will appear here.",
-    "quickLinks": "Quick links",
-    "changePasswordText": "Choose a password only you know."
+    "cards": {
+      "overdue": "Overdue",
+      "received": "Received this month",
+      "orders": "Open orders",
+      "lateOrders": "Late orders",
+      "weekOrders": "Due this week",
+      "followUps": "Follow-ups today",
+      "quotes": "Quotes pending",
+      "enquiries": "New enquiries",
+      "cheques": "Cheques due this week"
+    },
+    "notes": {
+      "late": "{count} late",
+      "overdue": "{count} overdue",
+      "expired": "{count} expired",
+      "toBank": "{count, plural, one {# can go to the bank today} other {# can go to the bank today}}"
+    },
+    "lists": {
+      "overdue": "Top 5 overdue customers",
+      "followUps": "Follow-ups to do",
+      "orders": "Orders due this week",
+      "cheques": "Cheques due this week"
+    },
+    "seeAll": "See all",
+    "seeAllOf": "See all: {list}",
+    "none": {
+      "overdue": "Nobody is overdue.",
+      "followUps": "No follow-ups today.",
+      "orders": "No order has to leave this week."
+    },
+    "chart": {
+      "title": "Received, last 6 months",
+      "units": {
+        "crore": "in ₹ crore",
+        "lakh": "in ₹ lakh",
+        "thousand": "in ₹ thousand",
+        "rupee": "in ₹"
+      },
+      "ofMonth": "{month}: {amount}",
+      "soFar": "{month} so far: {amount}",
+      "months": {
+        "1": "Jan",
+        "2": "Feb",
+        "3": "Mar",
+        "4": "Apr",
+        "5": "May",
+        "6": "Jun",
+        "7": "Jul",
+        "8": "Aug",
+        "9": "Sep",
+        "10": "Oct",
+        "11": "Nov",
+        "12": "Dec"
+      }
+    },
+    "setup": {
+      "title": "First steps",
+      "text": "{done} of {all} done",
+      "hide": "Hide",
+      "hidden": "Hidden. You find all of it in the menu.",
+      "done": "done",
+      "steps": {
+        "company": "Fill in your company details",
+        "items": "Add your items",
+        "customers": "Import your customers",
+        "quotation": "Make your first quotation"
+      },
+      "texts": {
+        "company": "Address, GSTIN and logo for your quotations and invoices",
+        "items": "One by one, or all at once from Excel",
+        "customers": "From Excel. One by one works too, under Customers",
+        "quotation": "Pick a customer and items; the app works out GST"
+      }
+    }
   },
   "settings": {
     "title": "Settings",
@@ -309,12 +427,14 @@
       "names": {
         "QUOTATION_SEND": "When you send a quotation",
         "INVOICE_SEND": "When you send an invoice",
-        "PAYMENT_REMINDER": "When you remind of a payment"
+        "PAYMENT_REMINDER": "When you remind of a payment",
+        "DAILY_SUMMARY": "Your daily summary"
       },
       "text": "Message in {language}",
       "insert": "Tap to add",
       "insertHint": "The app fills in the words in '{ }' brackets.",
       "preview": "This is what the customer gets",
+      "previewOwn": "This is what you get",
       "reset": "Back to the original text",
       "placeholders": {
         "customer_name": "Customer's name",
@@ -326,11 +446,19 @@
         "balance": "Left to pay",
         "due_date": "Pay by",
         "bills": "Which bills",
-        "upi_link": "Link to “How to pay”"
+        "upi_link": "Link to “How to pay”",
+        "date": "Date",
+        "enquiries": "New enquiries",
+        "quotes": "Quotations sent",
+        "quotes_amount": "Their value",
+        "orders": "Orders",
+        "orders_amount": "Value of the orders",
+        "received": "Money received",
+        "pending": "Money to receive",
+        "overdue": "Overdue"
       },
       "noLink": "Add {placeholder}, or the customer can't open the document.",
       "unknown": "The app doesn't know {placeholder}. Use the buttons below.",
-      "later": "The text of the daily summary comes with that step.",
       "sampleName": "Bhavani Textiles"
     }
   },
@@ -491,7 +619,8 @@
     },
     "owes": "Owes",
     "toReceive": "to receive",
-    "overdue": "to receive, some of it overdue"
+    "overdue": "to receive, some of it overdue",
+    "hasCheques": "{name} can't be deleted yet. Cheques not cleared: {numbers}."
   },
   "enquiries": {
     "title": "Enquiries",
@@ -1025,7 +1154,8 @@
       "messageTemplate": "WhatsApp message",
       "order": "order",
       "payment": "receipt",
-      "invoice": "invoice"
+      "invoice": "invoice",
+      "summary": "daily summary"
     },
     "sentences": {
       "create": "{who} added {entity}: {label}",
@@ -1057,7 +1187,10 @@
       "rates_checked": "{who} checked the rates of {label}",
       "given": "{who} gave {label} to the buyer",
       "old_due": "{who} added an old bill: {label}",
-      "reminder": "{who} reminded of a payment: {label}"
+      "reminder": "{who} reminded of a payment: {label}",
+      "cheque": "{who} marked the cheque of {label} as: {status}",
+      "cheque_back": "{who} took back the last step of the cheque of {label}. It is again: {status}",
+      "summarySent": "{who} sent the summary of {label} on WhatsApp"
     },
     "fields": {
       "name": "Name",
@@ -1142,7 +1275,15 @@
       "discountAmount": "Discount",
       "insteadOf": "Instead of",
       "upiLinks": "Payment links",
-      "bills": "Bills"
+      "bills": "Bills",
+      "cheque": "Cheque",
+      "chequeNumber": "Cheque number",
+      "chequeDate": "Date on the cheque",
+      "depositedOn": "Deposited on",
+      "clearedOn": "Cleared on",
+      "bouncedOn": "Bounced on",
+      "bounceReason": "Why it bounced",
+      "setupHidden": "First steps hidden"
     },
     "lineQty": "{name}: quantity",
     "lineRate": "{name}: rate"
@@ -1494,12 +1635,17 @@
     "paidHint": "We can't see your payment here at once.",
     "tellPaid": "Tell us that you paid",
     "paidStatementText": "Hello, I have paid {amount} for the open bills of {name}.",
-    "paidInvoiceText": "Hello, I have paid {amount} for invoice {number}."
+    "paidInvoiceText": "Hello, I have paid {amount} for invoice {number}.",
+    "chequeWaiting": "Cheque received, waiting for the bank",
+    "chequesTitle": "Cheques we have from you",
+    "chequesText": "We count them already. They are waiting for the bank.",
+    "chequeLine": "Cheque {number}, {bank}, dated {date}"
   },
   "messageTemplates": {
     "QUOTATION_SEND": "Hello {customer_name},\nHere is our quotation {number} for {amount}, valid until {valid_until}:\n{link}\nPlease tell us if anything should change.\n{company_name}",
     "INVOICE_SEND": "Hello {customer_name},\nHere is our invoice {number} for {amount}. To pay: {balance}, by {due_date}.\n{link}\nThank you.\n{company_name}",
     "PAYMENT_REMINDER": "Hello {customer_name},\nA small reminder: {amount} is still open ({bills}). Due date: {due_date}.\nThe bills and how to pay: {link}\nIf you have paid already, please ignore this message.\nThank you.\n{company_name}",
+    "DAILY_SUMMARY": "{company_name}, {date}\nNew enquiries: {enquiries}\nQuotations sent: {quotes} ({quotes_amount})\nOrders: {orders} ({orders_amount})\nMoney received: {received}\nMoney to receive: {pending}, of it overdue {overdue}",
     "bills": "{count, plural, one {# bill} other {# bills}}"
   },
   "orders": {
@@ -1699,11 +1845,13 @@
     "filtersLabel": "Show",
     "chips": {
       "all": "All",
+      "month": "This month",
       "cash": "Cash",
       "upi": "UPI",
       "bank": "Bank",
       "advance": "Advance left",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "cheque": "Cheque"
     },
     "count": "{count, plural, one {# payment} other {# payments}}",
     "sum": "{amount} received",
@@ -1763,9 +1911,11 @@
       "sameAmount": "{number} is already there: {amount} from {name} on {date}. Is this a second payment?",
       "sameReference": "The reference {reference} is already on {number}: {amount} from {name} on {date}.",
       "cashDay": "With this, {amount} in cash came from this customer on one day. From ₹2,00,000 on, income tax law can forbid that. Ask your accountant first.",
-      "cashBill": "With this, {amount} in cash came for bill {bill}. From ₹2,00,000 on, income tax law can forbid that. Ask your accountant first."
+      "cashBill": "With this, {amount} in cash came for bill {bill}. From ₹2,00,000 on, income tax law can forbid that. Ask your accountant first.",
+      "sameCheque": "Cheque {cheque} of this customer and bank is in the app already: {number} for {amount}, received on {date}."
     },
     "closed": "Paid in full: {bills}",
+    "closedByCheque": "Closes {bills} once the cheque clears",
     "problems": {
       "customerDeleted": "The customer is deleted. The owner can restore them.",
       "billsChanged": "Not saved: the bills changed just now. Look at the amounts again.",
@@ -1791,7 +1941,10 @@
     "historyEmpty": "Nothing recorded yet.",
     "withTds": "incl. TDS {amount}",
     "withDiscount": "incl. discount {amount}",
-    "emptyOfCustomer": "No payments from this customer yet."
+    "emptyOfCustomer": "No payments from this customer yet.",
+    "pendingSum": "{amount} more by cheques that haven't cleared",
+    "recordOther": "Record another payment",
+    "billByCheque": "Cheque pending"
   },
   "invoices": {
     "title": "Invoices",
@@ -1806,7 +1959,8 @@
       "overdue": "Overdue",
       "paid": "Paid",
       "cancelled": "Cancelled",
-      "all": "All"
+      "all": "All",
+      "cheque": "Cheque pending"
     },
     "count": "{count, plural, one {# invoice} other {# invoices}}",
     "toReceive": "{amount} to receive",
@@ -1821,7 +1975,8 @@
       "overdue": "Nothing is overdue.",
       "paid": "No paid invoices yet.",
       "cancelled": "No cancelled invoices.",
-      "all": "No invoices yet."
+      "all": "No invoices yet.",
+      "cheque": "No bill waits for a cheque to clear."
     },
     "emptyOfCustomer": "No invoices for this customer yet.",
     "number": "Number",
@@ -1839,7 +1994,8 @@
       "UNPAID": "Unpaid",
       "PART_PAID": "Part paid",
       "PAID": "Paid",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "CHEQUE": "Cheque pending"
     },
     "kept": {
       "DRAFT": "Draft",
@@ -1960,7 +2116,10 @@
       "orderChanged": "Not saved: the order was changed meanwhile. Open it and make the invoice again.",
       "billedMeanwhile": "Not saved: someone billed this order just now. Open the order and look at what is still open.",
       "hasDeduction": "TDS or a discount on receipt {receipt} belongs to this invoice. Cancel that receipt first."
-    }
+    },
+    "chequePending": "Nothing to receive, once the cheque clears",
+    "byCheque": "{amount} came by cheque and hasn't cleared yet.",
+    "chequeNumber": "Cheque {number}"
   },
   "money": {
     "title": "Money to receive",
@@ -2031,6 +2190,147 @@
       "noMobile": "Not sent: the customer has no mobile number.",
       "noMessage": "Not sent: the message is empty."
     },
-    "days": "{count, plural, one {# day} other {# days}}"
+    "days": "{count, plural, one {# day} other {# days}}",
+    "cheques": "Cheques not cleared: {amount}",
+    "chequesInHand": "{amount} in hand",
+    "chequesAtBank": "{amount} at the bank"
+  },
+  "cheques": {
+    "title": "Cheques",
+    "description": "Cheques you have, and when they can go to the bank.",
+    "empty": "No cheques yet",
+    "emptyText": "When a customer pays by cheque, record it as a payment and choose Cheque. It then shows up here.",
+    "emptySearch": "Nothing found for “{q}”.",
+    "emptyChips": {
+      "week": "No cheque to deposit this week.",
+      "hand": "No cheque in hand.",
+      "bank": "No cheque at the bank.",
+      "bounced": "No bounced cheque.",
+      "cleared": "No cheque has cleared yet.",
+      "all": "No cheques yet."
+    },
+    "searchLabel": "Search cheques",
+    "searchPlaceholder": "Cheque no., customer, bank or receipt",
+    "search": "Search",
+    "filtersLabel": "Show",
+    "chips": {
+      "week": "Due this week",
+      "hand": "In hand",
+      "bank": "Deposited",
+      "bounced": "Bounced",
+      "cleared": "Cleared",
+      "all": "All"
+    },
+    "count": "{count, plural, one {# cheque} other {# cheques}}",
+    "states": {
+      "RECEIVED": "In hand",
+      "DEPOSITED": "Deposited",
+      "CLEARED": "Cleared",
+      "BOUNCED": "Bounced",
+      "CANCELLED": "Cancelled"
+    },
+    "customer": "Customer",
+    "cheque": "Cheque",
+    "date": "Date on it",
+    "usedFor": "Used for",
+    "amount": "Amount",
+    "status": "Status",
+    "actions": "Actions",
+    "recordOne": "Record a cheque",
+    "number": "Cheque number",
+    "numberHint": "Six digits, at the bottom left",
+    "bank": "Bank",
+    "chequeDate": "Date on the cheque",
+    "receivedOn": "Received on",
+    "bouncedBefore": "Careful: cheque {number} of this customer for {amount} bounced on {date}.",
+    "another": "Another cheque",
+    "fromDay": "Can go to the bank from {date}",
+    "validUntil": "Valid until {date}",
+    "soonTooOld": "Only valid until {date}. Deposit it soon.",
+    "tooOld": "Too old since {date}. Ask for a new one.",
+    "atBankSince": "At the bank since {date}",
+    "clearedOn": "Cleared on {date}",
+    "bouncedOn": "Bounced on {date}: {reason}",
+    "bouncedEarlier": "It bounced once already, on {date}: {reason}",
+    "noticeUntil": "Legal notice possible until {date}. Ask your lawyer.",
+    "stillCounts": "It closes its bills already. If it bounces, they are open again.",
+    "nextStep": "What next?",
+    "steps": {
+      "deposit": "Mark as deposited",
+      "again": "Deposit again",
+      "clear": "Cleared",
+      "bounce": "Bounced"
+    },
+    "stepName": "{step}: cheque {number}",
+    "panel": {
+      "deposit": "Deposited at the bank",
+      "again": "Deposit it again",
+      "clear": "The cheque cleared",
+      "bounce": "The cheque bounced"
+    },
+    "text": {
+      "deposit": "Which day did you put it in the bank?",
+      "again": "The cheque counts on its bills again. The follow-up for it is closed.",
+      "clear": "The money is in your account.",
+      "bounce": "Its bills are open again, and there is a follow-up for today to call the customer."
+    },
+    "day": "Day",
+    "reason": "Why did it bounce?",
+    "reasons": {
+      "money": "Not enough money",
+      "signature": "Signature differs",
+      "stopped": "Payment stopped",
+      "closed": "Account closed"
+    },
+    "save": {
+      "deposit": "Save",
+      "again": "Deposit again",
+      "clear": "Yes, it cleared",
+      "bounce": "Yes, it bounced"
+    },
+    "takeBack": "Take back",
+    "takeBackTitle": "Take back the last step?",
+    "takeBackText": "For a wrong tap. The history keeps both.",
+    "takenBack": "Cheque {number} is back to: {state} ✓",
+    "done": {
+      "deposit": "Cheque {number} is marked as deposited ✓",
+      "clear": "Cheque {number} has cleared ✓",
+      "bounce": "Cheque {number} is marked as bounced"
+    },
+    "onBillsAgain": "Counts on {bills} again",
+    "followUpFor": "Follow-up today for {name}",
+    "followUpNote": "Collect payment: cheque {number}, {amount}, bounced",
+    "followUpAgain": "Cheque deposited again",
+    "followUpTakenBack": "The bounce was entered by mistake",
+    "problems": {
+      "changedMeanwhile": "Someone changed this cheque just now. Look at it again.",
+      "needsNew": "Its bill has been paid otherwise, and its TDS or discount has no place any more. Record it as a new payment.",
+      "nothingToTakeBack": "There is no step to take back."
+    },
+    "notCleared": "Hasn't cleared yet"
+  },
+  "summary": {
+    "titles": {
+      "today": "Today's summary",
+      "yesterday": "Yesterday's summary"
+    },
+    "whichDay": "Which day",
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "enquiries": "New enquiries",
+    "quotes": "Quotations sent",
+    "orders": "Orders",
+    "ratesToCheck": "{count, plural, one {# with rates to check} other {# with rates to check}}",
+    "received": "Money received",
+    "chequesWaiting": "Also cheques for {amount}, not cleared yet",
+    "overdue": "{amount} of it overdue",
+    "asOfNow": "As of now",
+    "sendOwn": "Send to my WhatsApp",
+    "sendOwnHint": "WhatsApp opens with the text ready, for {phone}. You tap send.",
+    "sendOther": "Another chat",
+    "sendChoose": "Send on WhatsApp",
+    "changeText": "Change the text"
   }
 }

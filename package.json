@@ -2,6 +2,9 @@
   "name": "pettagam",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -17,6 +20,8 @@
     "seed": "tsx prisma/seed/index.ts",
     "seed:reset": "tsx prisma/seed/index.ts --reset",
     "company:create": "tsx scripts/create-company.ts",
+    "backup": "tsx scripts/backup.ts",
+    "restore": "tsx scripts/restore.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

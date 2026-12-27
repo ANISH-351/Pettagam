@@ -10,7 +10,7 @@ import type { Statement } from "../statement";
 
 /** All open bills of a customer on A4, for the PDF. Sizes are in points, as on paper. */
 export async function StatementSheet({
-  statement: { customer, today, bills, total, overdue, ask, lastPayment },
+  statement: { customer, today, bills, total, overdue, ask, lastPayment, cheques },
   seller,
   locale,
   logo,
@@ -71,7 +71,7 @@ export async function StatementSheet({
       </section>
 
       {bills.length === 0 ? (
-        <p>{t("nothingOpen")}</p>
+        <p>{t(cheques.length > 0 ? "chequeWaiting" : "nothingOpen")}</p>
       ) : (
         <table className="w-full border-collapse tabular-nums">
           <thead>
@@ -144,6 +144,20 @@ export async function StatementSheet({
           </div>
         </dl>
       </section>
+      {cheques.length > 0 && (
+        <section className="mt-[4mm] break-inside-avoid tabular-nums">
+          <h2 className="font-semibold">{t("chequesTitle")}</h2>
+          <ul>
+            {cheques.map((cheque) => (
+              <li key={cheque.id}>
+                {t("chequeLine", { number: cheque.chequeNumber, bank: cheque.bankName, date: formatDate(cheque.chequeDate) })}:{" "}
+                <span className="font-medium">{formatMoney(cheque.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-slate-600">{t("chequesText")}</p>
+        </section>
+      )}
       {lastPayment && (
         <p className="mt-[4mm] text-slate-600">
           {t("lastPayment", { amount: formatMoney(lastPayment.amount), date: formatDate(lastPayment.date) })}
